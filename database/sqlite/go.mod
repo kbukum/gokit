@@ -1,6 +1,6 @@
 module github.com/kbukum/gokit/database/sqlite
 
-go 1.27.3
+go 1.27.4
 
 require (
 	github.com/golang-migrate/migrate/v4 v4.20.1
