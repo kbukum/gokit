@@ -144,6 +144,26 @@ func TestParseCueTime_RejectsOverflowingField(t *testing.T) {
 	}
 }
 
+func TestParseCueTime_RejectsOutOfRangeMinutesAndSeconds(t *testing.T) {
+	t.Parallel()
+	// SRT and WebVTT require minutes and seconds in 00-59; accepting larger values would let formatting carry
+	// them into hours and produce a timestamp the parser rejects on round-trip.
+	bad := []string{
+		"1\n00:60:00,000 --> 01:00:00,000\nx",
+		"1\n00:00:60,000 --> 01:00:00,000\nx",
+		"1\n60:00,000 --> 01:00:00,000\nx",
+		"1\n00:59,000 --> 1000000000:100:0\nx",
+	}
+	for _, in := range bad {
+		if _, err := ParseSRT(in); !errors.Is(err, ErrInvalidSubtitle) {
+			t.Errorf("ParseSRT(%q) err = %v, want ErrInvalidSubtitle", in, err)
+		}
+	}
+	if _, err := ParseSRT("1\n59:59,999 --> 1000000000:59:59,999\nx"); err != nil {
+		t.Errorf("ParseSRT at field maxima: %v", err)
+	}
+}
+
 func TestParseCueTime_RejectsLongZeroPaddedField(t *testing.T) {
 	t.Parallel()
 	// A field padded with many leading zeros stays numerically within
