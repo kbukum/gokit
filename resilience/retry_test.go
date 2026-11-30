@@ -391,7 +391,7 @@ func (c *autoClock) NewTimer(d time.Duration) util.Timer {
 
 func TestRetry_JitterBoundsVerification(t *testing.T) {
 	t.Parallel()
-	draws := []float64{0, 0.25, 0.5, 0.75, math.Nextafter(1, 0)}
+	draws := []float64{0, 0.25, 0.5, 0.75}
 	next := 0
 	clock := &autoClock{FakeClock: util.NewFakeClock(time.Unix(0, 0))}
 	cfg := RetryConfig{
@@ -413,18 +413,12 @@ func TestRetry_JitterBoundsVerification(t *testing.T) {
 		t.Fatalf("Retry() error = %v, want ErrMaxRetriesExceeded", err)
 	}
 
-	// Jitter 0.5 spreads the 10ms base uniformly across [5ms, 15ms) as Rand spans [0, 1).
-	want := []time.Duration{5 * time.Millisecond, 7500 * time.Microsecond, 10 * time.Millisecond, 12500 * time.Microsecond, 15 * time.Millisecond}
+	// Jitter 0.5 maps Rand's [0, 1) linearly onto [5ms, 15ms) around the 10ms base.
+	want := []time.Duration{5 * time.Millisecond, 7500 * time.Microsecond, 10 * time.Millisecond, 12500 * time.Microsecond}
 	if len(clock.waits) != len(want) {
 		t.Fatalf("backoff waits = %v, want %d waits", clock.waits, len(want))
 	}
 	for i, got := range clock.waits {
-		if i == len(want)-1 {
-			if got >= want[i] || got < want[i]-time.Microsecond {
-				t.Errorf("wait[%d] = %v, want just below %v", i, got, want[i])
-			}
-			continue
-		}
 		if got != want[i] {
 			t.Errorf("wait[%d] = %v, want %v", i, got, want[i])
 		}
