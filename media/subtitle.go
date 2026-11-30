@@ -177,7 +177,7 @@ func firstField(s string) string {
 	return ""
 }
 
-// parseCueTime parses "HH:MM:SS.mmm", "HH:MM:SS,mmm", or "MM:SS.mmm" into a [Timestamp].
+// parseCueTime parses "HH:MM:SS.mmm", "HH:MM:SS,mmm", or "MM:SS.mmm" into a [Timestamp], rejecting minutes or seconds above 59.
 // SRT uses a comma as the fractional separator; VTT uses a dot.
 func parseCueTime(s string) (Timestamp, bool) {
 	s = strings.Replace(s, ",", ".", 1)
@@ -199,7 +199,8 @@ func parseCueTime(s string) (Timestamp, bool) {
 	default:
 		return 0, false
 	}
-	if h < 0 || m < 0 || sec < 0 {
+	// Minutes and seconds must stay in 00-59 so formatting never carries them into hours.
+	if h < 0 || m < 0 || m > 59 || sec < 0 || sec > 59 {
 		return 0, false
 	}
 	return TimestampFromMillis(h*3_600_000 + m*60_000 + sec*1000 + frac), true
