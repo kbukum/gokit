@@ -1,6 +1,6 @@
 module github.com/kbukum/gokit/dataset
 
-go 1.27.3
+go 1.27.4
 
 require (
 	github.com/kbukum/gokit v0.3.0-alpha.1

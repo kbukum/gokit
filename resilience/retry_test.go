@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
-	"runtime"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/kbukum/gokit/util"
 )
 
 func TestRetry_SucceedsOnFirstAttempt(t *testing.T) {
@@ -375,37 +376,51 @@ func TestRetry_BackoffTimingVerification(t *testing.T) {
 	}
 }
 
+// autoClock fires every timer immediately by advancing fake time and records each requested backoff.
+type autoClock struct {
+	*util.FakeClock
+	waits []time.Duration
+}
+
+func (c *autoClock) NewTimer(d time.Duration) util.Timer {
+	c.waits = append(c.waits, d)
+	timer := c.FakeClock.NewTimer(d)
+	c.Advance(d)
+	return timer
+}
+
 func TestRetry_JitterBoundsVerification(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		// Test asserts 5–15 ms gaps with ±15 ms tolerance, but Windows'
-		// timer granularity (~16 ms) snaps sleeps onto coarse ticks and
-		// blows past the upper bound. Tracked in #114.
-		t.Skip("Windows clock resolution coarser than test tolerances")
-	}
-	const jitter = 0.5
+	t.Parallel()
+	draws := []float64{0, 0.25, 0.5, 0.75}
+	next := 0
+	clock := &autoClock{FakeClock: util.NewFakeClock(time.Unix(0, 0))}
 	cfg := RetryConfig{
-		MaxAttempts:    20,
+		MaxAttempts:    len(draws) + 1,
 		InitialBackoff: 10 * time.Millisecond,
 		MaxBackoff:     10 * time.Second,
-		BackoffFactor:  1.0, // constant base backoff = 10ms
-		Jitter:         jitter,
+		Strategy:       ConstantBackoff,
+		Jitter:         0.5,
+		Clock:          clock,
+		Rand: func() float64 {
+			v := draws[next]
+			next++
+			return v
+		},
 	}
 
-	var timestamps []time.Time
-	_, _ = Retry(context.Background(), cfg, func() (int, error) {
-		timestamps = append(timestamps, time.Now())
-		return 0, errors.New("retry")
-	})
+	_, err := Retry(context.Background(), cfg, func() (int, error) { return 0, errors.New("retry") })
+	if !errors.Is(err, ErrMaxRetriesExceeded) {
+		t.Fatalf("Retry() error = %v, want ErrMaxRetriesExceeded", err)
+	}
 
-	// Expected base backoff is 10ms. With jitter=0.5, actual delay ∈ [5ms, 15ms].
-	lower := time.Duration(float64(10*time.Millisecond) * (1 - jitter))
-	upper := time.Duration(float64(10*time.Millisecond) * (1 + jitter))
-	const tol = 15 * time.Millisecond // generous scheduling tolerance
-
-	for i := 0; i < len(timestamps)-1; i++ {
-		gap := timestamps[i+1].Sub(timestamps[i])
-		if gap < lower-tol || gap > upper+tol {
-			t.Errorf("gap[%d]=%v not in [%v, %v] (with ±%v tolerance)", i, gap, lower, upper, tol)
+	// Jitter 0.5 maps Rand's [0, 1) linearly onto [5ms, 15ms) around the 10ms base.
+	want := []time.Duration{5 * time.Millisecond, 7500 * time.Microsecond, 10 * time.Millisecond, 12500 * time.Microsecond}
+	if len(clock.waits) != len(want) {
+		t.Fatalf("backoff waits = %v, want %d waits", clock.waits, len(want))
+	}
+	for i, got := range clock.waits {
+		if got != want[i] {
+			t.Errorf("wait[%d] = %v, want %v", i, got, want[i])
 		}
 	}
 }
