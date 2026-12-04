@@ -9,7 +9,7 @@ require (
 	github.com/kbukum/gokit/schema v0.3.0-alpha.1
 	github.com/kbukum/gokit/skill v0.3.0-alpha.1
 	github.com/kbukum/gokit/tool v0.3.0-alpha.1
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.0
 )
 
 require (
