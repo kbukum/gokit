@@ -66,6 +66,37 @@ func TestStreamAssemblyBoundsAndObservations(t *testing.T) {
 	}
 }
 
+func TestStreamAssemblyCountsOnlyEmittedMetadata(t *testing.T) {
+	a := newStreamAssembler("requested", StreamLimits{MaxOutputBytes: 7})
+	meta := chat.MessageStart{ID: "id", Model: "one"}
+	starts := 0
+	send := func(event StreamEvent) error {
+		if _, ok := event.(chat.MessageStart); ok {
+			starts++
+		}
+		return nil
+	}
+	for _, chunk := range []streamChunk{
+		{Metadata: &meta, Reasoning: "x"},
+		{Metadata: &meta, Content: "y"},
+	} {
+		if err := a.add(chunk, send); err != nil {
+			t.Fatal(err)
+		}
+	}
+	changed := chat.MessageStart{ID: "id", Model: "two"}
+	if err := a.add(streamChunk{Metadata: &changed}, send); !errors.Is(err, ErrStreamLimit) || starts != 1 {
+		t.Fatalf("changed metadata exceeded the remaining budget: starts=%d err=%v", starts, err)
+	}
+	if err := a.add(streamChunk{Done: true}, send); err != nil {
+		t.Fatal(err)
+	}
+	result, err := a.complete()
+	if err != nil || starts != 1 || result.Model != "one" || result.Reasoning != "x" || result.Text() != "y" {
+		t.Fatalf("result=%+v starts=%d err=%v", result, starts, err)
+	}
+}
+
 func TestStreamAssemblyToolLimits(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
