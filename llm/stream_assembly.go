@@ -32,7 +32,8 @@ func (a *streamAssembler) add(chunk streamChunk, send func(StreamEvent) error) e
 		return chunk.Err
 	}
 	size := len(chunk.Content) + len(chunk.Reasoning)
-	if chunk.Metadata != nil {
+	emitMetadata := chunk.Metadata != nil && (!a.hasMetadata || a.metadata != *chunk.Metadata)
+	if emitMetadata {
 		size += len(chunk.Metadata.ID) + len(chunk.Metadata.Model) + len(chunk.Metadata.RequestID) + len(chunk.Metadata.Role)
 	}
 	args := 0
@@ -55,11 +56,11 @@ func (a *streamAssembler) add(chunk streamChunk, send func(StreamEvent) error) e
 		if chunk.Metadata.ID != "" {
 			a.result.ID = chunk.Metadata.ID
 		}
-		if !a.hasMetadata || a.metadata != *chunk.Metadata {
-			a.metadata, a.hasMetadata = *chunk.Metadata, true
-			if err := send(*chunk.Metadata); err != nil {
-				return err
-			}
+	}
+	if emitMetadata {
+		a.metadata, a.hasMetadata = *chunk.Metadata, true
+		if err := send(*chunk.Metadata); err != nil {
+			return err
 		}
 	}
 	if chunk.Reasoning != "" {

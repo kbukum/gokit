@@ -160,6 +160,7 @@ Defaults and rules that change what an existing app sees without a compile error
 - **dependencies**: `github.com/klauspost/compress` v1.20.2 resolves GO-2026-6865 (panic on two-block frames).
 
 ### Fixed
+- **llm**: unchanged metadata repeated on streamed chunks no longer consumes the output budget. New metadata and output remain bounded.
 - **media**: SRT and WebVTT parsing rejects cue timestamps with minutes or seconds above 59, so a parsed track always serializes to timestamps that parse again.
 - **messaging/nats/jetstream**: stopping `Consume` no longer strands messages from its current fetch until `AckWait`. It finishes the fetch (at most `FetchWait`) and naks every unhandled message, so other consumers get them promptly.
 - **security**: an endpoint policy now accepts DNS answers of up to 64 addresses, checks every one, and tries at most 16 per dial. CDN hosts such as Docker Hub's blob CDN, which return more than 16 addresses on Linux, are no longer refused.
