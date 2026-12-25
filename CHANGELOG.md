@@ -156,6 +156,7 @@ Defaults and rules that change what an existing app sees without a compile error
 - **database**: untimed `Ping`; use context-aware `PingContext`.
 
 ### Security
+- **toolchain**: Go 1.27.5 and `golang.org/x/net` v0.64.0 resolve GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 (`net/http`, `mime/multipart`, `httputil.ReverseProxy` and IDNA). Every module now requires Go 1.27.5.
 - **dependencies**: `golang.org/x/net` v0.62.0 resolves GO-2026-6860 and GO-2026-6866 (`html` parsing and rendering).
 - **dependencies**: `github.com/klauspost/compress` v1.20.2 resolves GO-2026-6865 (panic on two-block frames).
 
