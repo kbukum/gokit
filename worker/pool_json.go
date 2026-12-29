@@ -9,15 +9,14 @@ import (
 )
 
 // poolConfigWire is the JSON shape of a PoolConfig: snake_case keys with the grace
-// period as a lossless duration string and the dispatch/overflow enums as their snake_case
-// values. Supervisor is omitted when absent.
+// period as a lossless duration string and the overflow enum as its snake_case
+// value. Supervisor is omitted when absent.
 type poolConfigWire struct {
 	Name        string            `json:"name"`
 	Size        int               `json:"size"`
 	QueueSize   int               `json:"queue_size"`
 	EventBuffer int               `json:"event_buffer"`
 	GracePeriod string            `json:"grace_period"`
-	Dispatch    DispatchStrategy  `json:"dispatch"`
 	Overflow    OverflowPolicy    `json:"overflow"`
 	Supervisor  *SupervisorConfig `json:"supervisor,omitempty"`
 }
@@ -31,7 +30,6 @@ func (c PoolConfig) MarshalJSON() ([]byte, error) {
 		QueueSize:   c.QueueSize,
 		EventBuffer: c.EventBuffer,
 		GracePeriod: util.FormatDurationExact(c.GracePeriod),
-		Dispatch:    c.Dispatch,
 		Overflow:    c.Overflow,
 		Supervisor:  c.Supervisor,
 	})
@@ -57,7 +55,6 @@ func (c *PoolConfig) UnmarshalJSON(data []byte) error {
 	c.QueueSize = w.QueueSize
 	c.EventBuffer = w.EventBuffer
 	c.GracePeriod = grace
-	c.Dispatch = w.Dispatch
 	c.Overflow = w.Overflow
 	c.Supervisor = w.Supervisor
 	return nil

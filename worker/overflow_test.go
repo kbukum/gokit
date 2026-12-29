@@ -226,7 +226,7 @@ func TestPoolStopUnblocksBlockedSubmit(t *testing.T) {
 	}
 }
 
-func TestSupervisorAffinityFallsBackToSharedQueue(t *testing.T) {
+func TestSupervisedPoolQueueBoundIsPoolWide(t *testing.T) {
 	t.Parallel()
 
 	block := make(chan struct{})
@@ -259,13 +259,10 @@ func TestSupervisorAffinityFallsBackToSharedQueue(t *testing.T) {
 		t.Fatalf("submit first queued task: %v", err)
 	}
 	if _, err := pool.Submit(context.Background(), 3); err != nil {
-		t.Fatalf("submit second queued task via shared fallback: %v", err)
+		t.Fatalf("submit second queued task: %v", err)
 	}
-	if _, err := pool.Submit(context.Background(), 4); err != nil {
-		t.Fatalf("submit third queued task via shared fallback: %v", err)
-	}
-	if _, err := pool.Submit(context.Background(), 5); !errors.Is(err, worker.ErrQueueFull) {
-		t.Fatalf("expected pool-wide ErrQueueFull after shared queue fills, got %v", err)
+	if _, err := pool.Submit(context.Background(), 4); !errors.Is(err, worker.ErrQueueFull) {
+		t.Fatalf("expected ErrQueueFull once QueueSize tasks wait, got %v", err)
 	}
 }
 

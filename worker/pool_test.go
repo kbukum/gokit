@@ -357,7 +357,7 @@ func TestPoolDoneChannel(t *testing.T) {
 	}
 }
 
-func TestPoolLeastLoadedDispatch(t *testing.T) {
+func TestPoolIdleWorkerTakesTask(t *testing.T) {
 	t.Parallel()
 
 	started := make(chan struct{})
@@ -374,9 +374,8 @@ func TestPoolLeastLoadedDispatch(t *testing.T) {
 	})
 
 	pool := worker.NewPool(h, worker.PoolConfig{
-		Name:     "least-loaded-test",
-		Size:     2,
-		Dispatch: worker.LeastLoaded,
+		Name: "least-loaded-test",
+		Size: 2,
 	})
 	defer func() { _ = pool.Stop(context.Background()) }()
 
@@ -538,7 +537,6 @@ func TestSharedQueueUsesAvailableWorkers(t *testing.T) {
 		Name:      "shared-dist",
 		Size:      poolSize,
 		QueueSize: 0,
-		Dispatch:  worker.RoundRobin,
 	})
 	defer func() { _ = pool.Stop(context.Background()) }()
 

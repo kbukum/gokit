@@ -20,7 +20,7 @@
 //
 // # Pool
 //
-// Pool manages N goroutines running the same handler with dispatch strategies, event aggregation,
+// Pool manages N goroutines running the same handler from one bounded queue, with event aggregation,
 // and graceful shutdown:
 //
 //	pool := worker.NewPool(h, worker.PoolConfig{Name: "example", Size: 4})

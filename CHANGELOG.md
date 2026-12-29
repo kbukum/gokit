@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **worker**: `DispatchStrategy` and `PoolConfig.Dispatch` are removed; supervised workers share the pool queue, unhealthy ones stop taking tasks, and with none left queued tasks fail.
 - **provider**: `ResilienceState` and `ExecuteWithResilience` are removed; `BuildResilience` returns a `*resilience.Policy`. Cancellation errors are no longer wrapped as timeouts, and invalid configuration is rejected by `Policy.Validate`.
 - **resilience**: `DefaultRetryIf` no longer retries typed client errors (as `DefaultIsFailure` classifies them); `WaitN` above the burst returns an error.
 - **config**: only variables prefixed with the service name (`MY_SERVICE_...`, or `WithEnvPrefix`) override configuration, including `.env` values, and the implicit profile comes from `<PREFIX>_ENVIRONMENT`.
@@ -202,6 +203,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Fixed
 
+- **worker**: supervised pools no longer strand a task behind a busy worker or run tasks on unhealthy workers.
 - **resilience / provider**: rate limits below one per second no longer block every call, client errors are no longer retried, and concurrent `Stateful` calls no longer lose updates.
 - **config**: ambient variables such as `PATH` or `NAME` can no longer override configuration files.
 - **agent**: stopped runs and compaction no longer leave tool calls without results, and history save failures are no longer ignored.
