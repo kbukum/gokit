@@ -83,6 +83,10 @@ latency, _ := meta.Duration("latency_ms")
 
 Meta is consumed by `dag/cascade` ordering strategies (`cascade.OrderByCost()`, `cascade.OrderByLatency()`, and `cascade.WeightedScore()`) for intelligent node scheduling. Also available for Sink and Stream providers via `WithSinkMeta` and `WithStreamMeta`.
 
+## Resilience and state
+
+`WithResilience` and its stream, sink and duplex variants apply a `resilience.Policy` built from `ResilienceConfig`; errors, including caller cancellation, are returned unchanged. `Stateful` runs calls sharing a key one at a time, so updates are not lost within one wrapper; writers in other processes need a store that guards concurrent writes.
+
 ## Stream Composition
 
 Utilities for composing and processing streams:

@@ -1,11 +1,9 @@
 package provider
 
-import (
-	"github.com/kbukum/gokit/resilience"
-)
+import "github.com/kbukum/gokit/resilience"
 
 // ResilienceConfig bundles optional resilience policies for a provider. Nil fields are skipped —
-// zero config means pure passthrough with no overhead.
+// if all fields are nil, resilience wrapping is a no-op.
 type ResilienceConfig struct {
 	// CircuitBreaker prevents cascading failures by stopping calls after repeated errors.
 	CircuitBreaker *resilience.CircuitBreakerConfig
@@ -22,33 +20,17 @@ func (c ResilienceConfig) IsEmpty() bool {
 	return c.CircuitBreaker == nil && c.Retry == nil && c.RateLimiter == nil && c.Bulkhead == nil
 }
 
-// ResilienceState holds initialized resilience primitives built from config.
-type ResilienceState struct {
-	cb *resilience.CircuitBreaker
-	rl *resilience.RateLimiter
-	bh *resilience.Bulkhead
-	// Retry config is stored as-is since resilience.Retry is a function, not a struct.
-	retryCfg *resilience.RetryConfig
-}
-
-// BuildResilience creates initialized resilience primitives from config. Empty config yields a pass-through state;
-// invalid config returns the constructor error so no wrapper is published.
-func BuildResilience(cfg ResilienceConfig) (*ResilienceState, error) {
-	s := &ResilienceState{
-		retryCfg: cfg.Retry,
+// BuildResilience returns the [resilience.Policy] for cfg, whose breaker, bulkhead and limiter state persists across
+// calls. Invalid configuration returns an error.
+func BuildResilience(cfg ResilienceConfig) (*resilience.Policy, error) {
+	policy := &resilience.Policy{
+		CircuitBreaker: cfg.CircuitBreaker,
+		Retry:          cfg.Retry,
+		RateLimiter:    cfg.RateLimiter,
+		Bulkhead:       cfg.Bulkhead,
 	}
-	if cfg.Bulkhead != nil {
-		bh, err := resilience.NewBulkhead(*cfg.Bulkhead)
-		if err != nil {
-			return nil, err
-		}
-		s.bh = bh
+	if err := policy.Validate(); err != nil {
+		return nil, err
 	}
-	if cfg.CircuitBreaker != nil {
-		s.cb = resilience.NewCircuitBreaker(*cfg.CircuitBreaker)
-	}
-	if cfg.RateLimiter != nil {
-		s.rl = resilience.NewRateLimiter(*cfg.RateLimiter)
-	}
-	return s, nil
+	return policy, nil
 }

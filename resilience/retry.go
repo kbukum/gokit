@@ -160,9 +160,10 @@ func (c RetryConfig) Validate() error {
 	return nil
 }
 
-// DefaultRetryIf retries all errors except context cancellation.
+// DefaultRetryIf retries the errors [DefaultIsFailure] blames on the dependency, never context cancellation or
+// deadlines: typed client errors such as not found or invalid input are returned at once.
 func DefaultRetryIf(err error) bool {
-	return !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded)
+	return !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && DefaultIsFailure(err)
 }
 
 // Retry executes a function with retry logic. On success it returns the result.

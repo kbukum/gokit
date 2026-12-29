@@ -2,6 +2,7 @@ package resilience
 
 import (
 	"context"
+	"math"
 	"sync"
 	"time"
 
@@ -45,13 +46,14 @@ type RateLimiter struct {
 	lastRefill time.Time
 }
 
-// NewRateLimiter creates a new rate limiter.
+// NewRateLimiter creates a new rate limiter. A non-positive or non-finite rate becomes 10 per second, and a
+// non-positive burst becomes the rate rounded up, so even a fractional rate admits calls.
 func NewRateLimiter(config RateLimiterConfig) *RateLimiter {
-	if config.Rate <= 0 {
+	if !(config.Rate > 0) || math.IsInf(config.Rate, 1) {
 		config.Rate = 10.0
 	}
 	if config.Burst <= 0 {
-		config.Burst = int(config.Rate)
+		config.Burst = max(1, int(math.Ceil(config.Rate)))
 	}
 
 	return &RateLimiter{
@@ -91,8 +93,12 @@ func (rl *RateLimiter) Wait(ctx context.Context) error {
 	return rl.WaitN(ctx, 1)
 }
 
-// WaitN blocks until n requests are allowed or context is canceled.
+// WaitN blocks until n requests are allowed or context is canceled. A request larger than the burst can never be
+// admitted and is rejected.
 func (rl *RateLimiter) WaitN(ctx context.Context, n int) error {
+	if n > rl.config.Burst {
+		return apperr.InvalidInput("n", "must not exceed the burst")
+	}
 	// Try immediate allow
 	if rl.AllowN(n) {
 		return nil
