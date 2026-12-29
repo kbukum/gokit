@@ -41,4 +41,4 @@ Tool versions are pinned in the [Makefile](../Makefile), [`scripts/install-tools
 
 ## Known suppressions
 
-`GO-2026-5932` (`golang.org/x/crypto/openpgp`) is suppressed across all modules: the flagged package is deprecated-by-design and never imported by gokit, so it is not reachable. See `.github/govulncheck-suppressions.json` for the full rationale and expiry.
+None. Entries go in [`.github/govulncheck-suppressions.json`](../.github/govulncheck-suppressions.json) with a reason and an expiry date.
