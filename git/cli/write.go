@@ -11,7 +11,7 @@ import (
 )
 
 func (b *Backend) Merge(revision string) error {
-	_, err := b.run(context.Background(), "merge", revision)
+	_, err := b.runRevision([]string{"merge"}, "revision", revision)
 	return err
 }
 
@@ -21,7 +21,7 @@ func (b *Backend) MergeAbort() error {
 }
 
 func (b *Backend) Rebase(onto string) error {
-	_, err := b.run(context.Background(), "rebase", onto)
+	_, err := b.runRevision([]string{"rebase"}, "onto", onto)
 	return err
 }
 
@@ -36,7 +36,7 @@ func (b *Backend) RebaseAbort() error {
 }
 
 func (b *Backend) CherryPick(revision string) error {
-	_, err := b.run(context.Background(), "cherry-pick", revision)
+	_, err := b.runRevision([]string{"cherry-pick"}, "revision", revision)
 	return err
 }
 
@@ -55,22 +55,20 @@ func (b *Backend) Reset(target string, mode model.ResetMode, paths ...string) er
 	if modeStr == "unknown" {
 		return giterr.InvalidArg("mode", fmt.Sprintf("invalid reset mode: %v", mode))
 	}
-	args := []string{"reset", "--" + modeStr, target}
+	var rest []string
 	if len(paths) > 0 {
-		args = append(args, "--")
-		args = append(args, paths...)
+		rest = append([]string{"--"}, paths...)
 	}
-	_, err := b.run(context.Background(), args...)
+	_, err := b.runRevision([]string{"reset", "--" + modeStr}, "target", target, rest...)
 	return err
 }
 
 func (b *Backend) Checkout(target string, paths ...string) error {
-	args := []string{"checkout", target}
+	var rest []string
 	if len(paths) > 0 {
-		args = append(args, "--")
-		args = append(args, paths...)
+		rest = append([]string{"--"}, paths...)
 	}
-	_, err := b.run(context.Background(), args...)
+	_, err := b.runRevision([]string{"checkout"}, "target", target, rest...)
 	return err
 }
 

@@ -165,6 +165,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Security
 
+- **git**: CLI-backed operations reject revisions, targets and specs that start with `-` and pass them after `--end-of-options`, so a ref such as `--exec=…` or `--output=…` can no longer run commands or write files. `Grep` passes the pattern with `-e`.
 - **agent**: tool calls go through `tool.Registry.Call`, so schema validation, authorization, sensitivity predicates and destructive-tool approval now apply. They deny by default.
 - **ci**: workflows grant write permissions only to the jobs that need them and persist no checkout credentials, the release `set_version` input is validated instead of being spliced into a script, and the cosign installer pin now matches its release tag.
 - **toolchain**: Go 1.27.5 and `golang.org/x/net` v0.64.0 resolve GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 (`net/http`, `mime/multipart`, `httputil.ReverseProxy` and IDNA). Every module now requires Go 1.27.5.
