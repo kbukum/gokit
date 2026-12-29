@@ -34,17 +34,18 @@ const (
 type partitionState[T any] struct {
 	predicate func(T) bool
 
-	once            sync.Once
-	finishOnce      sync.Once
-	sourceCloseOnce sync.Once
+	once       sync.Once
+	finishOnce sync.Once
 
-	mu        sync.Mutex
-	cancel    context.CancelFunc
-	closed    [2]bool
-	closeCh   [2]chan struct{}
-	out       [2]chan result[T]
-	source    Iterator[T]
-	sourceSet bool
+	mu      sync.Mutex
+	cancel  context.CancelFunc
+	closed  [2]bool
+	closeCh [2]chan struct{}
+	out     [2]chan result[T]
+	source  Iterator[T]
+	// done is closed once consume returned and the source is closed, with closeErr set.
+	done     chan struct{}
+	closeErr error
 }
 
 type partitionIter[T any] struct {
@@ -100,10 +101,12 @@ func (s *partitionState[T]) start(createCtx, firstNextCtx context.Context, p *Pi
 			createCtx = context.Background() //nolint:contextcheck // nil context guard for custom factories
 		}
 		teeCtx, cancel := context.WithCancel(createCtx)
+		source := p.create(teeCtx)
+		done := make(chan struct{})
 		s.mu.Lock()
 		s.cancel = cancel
-		s.source = p.create(teeCtx)
-		s.sourceSet = true
+		s.source = source
+		s.done = done
 		s.mu.Unlock()
 
 		if firstNextCtx != nil {
@@ -121,6 +124,7 @@ func (s *partitionState[T]) start(createCtx, firstNextCtx context.Context, p *Pi
 }
 
 func (s *partitionState[T]) consume(ctx context.Context) {
+	defer close(s.done)
 	defer func() {
 		if r := recover(); r != nil {
 			s.finish(result[T]{err: fmt.Errorf("stream: partition predicate panic: %v", r)})
@@ -128,10 +132,13 @@ func (s *partitionState[T]) consume(ctx context.Context) {
 			s.finish(result[T]{})
 		}
 	}()
-	defer func() { _ = s.closeSource() }()
+	defer func() { s.closeErr = s.source.Close() }()
 
 	for {
 		val, ok, err := s.source.Next(ctx)
+		if err == nil && !ok {
+			err = ctx.Err() // a canceled source may end cleanly; that is not a complete stream
+		}
 		if err != nil {
 			s.finish(result[T]{err: err})
 			return
@@ -144,6 +151,7 @@ func (s *partitionState[T]) consume(ctx context.Context) {
 			branch = partitionMatch
 		}
 		if !s.send(ctx, branch, result[T]{val: val, ok: true}) {
+			s.finish(result[T]{err: ctx.Err()})
 			return
 		}
 	}
@@ -217,37 +225,22 @@ func (s *partitionState[T]) sendTerminal(branch partitionBranch, r result[T]) {
 	}
 }
 
+// closeBranch closes one branch. Closing the second cancels the tee, waits for it to close the source and returns that
+// error.
 func (s *partitionState[T]) closeBranch(branch partitionBranch) error {
 	idx := int(branch)
-	shouldCloseSource := false
 	s.mu.Lock()
 	if !s.closed[idx] {
 		s.closed[idx] = true
 		close(s.closeCh[idx])
 	}
 	bothClosed := s.closed[partitionMatch] && s.closed[partitionReject]
-	if bothClosed && s.cancel != nil {
-		s.cancel()
-	}
-	if bothClosed && s.sourceSet {
-		shouldCloseSource = true
-	}
+	cancel, done := s.cancel, s.done
 	s.mu.Unlock()
-	if shouldCloseSource {
-		return s.closeSource()
+	if !bothClosed || done == nil {
+		return nil
 	}
-	return nil
-}
-
-func (s *partitionState[T]) closeSource() error {
-	var err error
-	s.sourceCloseOnce.Do(func() {
-		s.mu.Lock()
-		source := s.source
-		s.mu.Unlock()
-		if source != nil {
-			err = source.Close()
-		}
-	})
-	return err
+	cancel()
+	<-done
+	return s.closeErr
 }

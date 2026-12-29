@@ -99,6 +99,8 @@ func main() {
 
 ### Concurrent Operators
 
+The first failure, including cancellation of the context that created the iterator, is returned after the values produced before it; a canceled stream never looks complete. `Close` waits for upstream `Next` calls to return before closing sources, so sources and worker functions must honor their context. Time-aware operators return a partial batch or window before a failure.
+
 | Operator | Description |
 | ---------- | ------------- |
 | `Buffer[T](p *Pipeline[T], size int) *Pipeline[T]` | Decouple producer/consumer with buffered channel |

@@ -30,39 +30,13 @@ func debounceBatch[T any](p *Pipeline[T], quiet time.Duration, maxItems int, new
 	}
 	return &Pipeline[[]T]{
 		create: func(ctx context.Context) Iterator[[]T] {
-			source := p.create(ctx)
-			debCtx, cancel := context.WithCancel(ctx) //nolint:gosec // cancel is called in debounceBatchIter.Close
-
-			ch := make(chan result[T], 1)
-			go func() {
-				defer close(ch)
-				for {
-					val, ok, err := source.Next(debCtx)
-					if err != nil {
-						select {
-						case ch <- result[T]{err: err}:
-						case <-debCtx.Done():
-						}
-						return
-					}
-					if !ok {
-						return
-					}
-					select {
-					case ch <- result[T]{val: val, ok: true}:
-					case <-debCtx.Done():
-						return
-					}
-				}
-			}()
-
+			source := pumpSource(ctx, p, 1)
 			return &debounceBatchIter[T]{
-				ch:       ch,
+				ch:       source.results(),
 				quiet:    quiet,
 				maxItems: maxItems,
 				timer:    newTimer(),
-				cancel:   cancel,
-				closer:   source.Close,
+				close:    source.close,
 			}
 		},
 	}
@@ -115,41 +89,45 @@ type debounceBatchIter[T any] struct {
 	quiet    time.Duration
 	maxItems int
 	timer    batchTimer
-	cancel   context.CancelFunc
-	closer   func() error
+	close    func() error
+	// batch survives a Next canceled by its own context.
+	batch []T
+	err   error
+	done  bool
 }
 
 func (it *debounceBatchIter[T]) Next(ctx context.Context) (batch []T, ok bool, err error) {
+	if it.done {
+		return nil, false, it.err
+	}
 	// The timer is disarmed while the buffer is empty and only armed once a value arrives,
 	// so a quiet stream parks here without ever firing a spurious empty flush.
 	it.timer.stop()
 	defer it.timer.stop()
+	if len(it.batch) > 0 {
+		it.timer.reset(it.quiet)
+	}
 
 	for {
 		select {
 		case r, open := <-it.ch:
-			if !open {
-				if len(batch) > 0 {
-					return batch, true, nil
+			if !open || r.err != nil {
+				it.done, it.err = true, r.err
+				if len(it.batch) > 0 {
+					return it.take(), true, nil
 				}
-				if cerr := ctx.Err(); cerr != nil {
-					return nil, false, cerr
-				}
-				return nil, false, nil
+				return nil, false, it.err
 			}
-			if r.err != nil {
-				return nil, false, r.err
-			}
-			batch = append(batch, r.val)
-			if len(batch) >= it.maxItems {
-				return batch, true, nil
+			it.batch = append(it.batch, r.val)
+			if len(it.batch) >= it.maxItems {
+				return it.take(), true, nil
 			}
 			// Reset the trailing-edge window: every value pushes the deadline out.
 			it.timer.reset(it.quiet)
 
 		case <-it.timer.C():
-			if len(batch) > 0 {
-				return batch, true, nil
+			if len(it.batch) > 0 {
+				return it.take(), true, nil
 			}
 
 		case <-ctx.Done():
@@ -158,7 +136,10 @@ func (it *debounceBatchIter[T]) Next(ctx context.Context) (batch []T, ok bool, e
 	}
 }
 
-func (it *debounceBatchIter[T]) Close() error {
-	it.cancel()
-	return it.closer()
+func (it *debounceBatchIter[T]) take() []T {
+	batch := it.batch
+	it.batch = nil
+	return batch
 }
+
+func (it *debounceBatchIter[T]) Close() error { return it.close() }
