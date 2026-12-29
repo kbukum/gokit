@@ -2,6 +2,7 @@ package workload
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -49,32 +50,38 @@ func ParseMemory(s string) (int64, error) {
 	if val < 0 {
 		return 0, fmt.Errorf("workload: memory must be non-negative: %d", val)
 	}
+	if val > math.MaxInt64/multiplier {
+		return 0, fmt.Errorf("workload: memory overflows int64 bytes: %d × %d", val, multiplier)
+	}
 	return val * multiplier, nil
 }
 
 // ParseCPU converts human-readable CPU strings to nanocores. Supported formats: "0.5" (cores),
-// "500m" (millicores), "1" (1 core).
+// "500m" (millicores), "1" (1 core). The value must be finite, non-negative, and fit in int64.
 func ParseCPU(s string) (int64, error) {
 	s = strings.TrimSpace(strings.ToLower(s))
 	if s == "" {
 		return 0, fmt.Errorf("workload: empty CPU string")
 	}
 
-	if strings.HasSuffix(s, "m") {
-		// Millicores: "500m" = 0.5 CPU = 500,000,000 nanocores
-		val, err := strconv.ParseFloat(strings.TrimSuffix(s, "m"), 64)
-		if err != nil {
-			return 0, fmt.Errorf("workload: parse CPU %q: %w", s, err)
-		}
-		return int64(val * 1e6), nil
+	// Millicores: "500m" = 0.5 CPU = 500,000,000 nanocores. Cores: "1" = 1,000,000,000.
+	number, scale := s, 1e9
+	if trimmed, ok := strings.CutSuffix(s, "m"); ok {
+		number, scale = trimmed, 1e6
 	}
-
-	// Cores: "0.5" = 500,000,000 nanocores, "1" = 1,000,000,000
-	val, err := strconv.ParseFloat(s, 64)
+	val, err := strconv.ParseFloat(number, 64)
 	if err != nil {
-		return 0, fmt.Errorf("workload: parse CPU %q: %w", s, err)
+		return 0, fmt.Errorf("workload: parse CPU %q: %w", number, err)
 	}
-	return int64(val * 1e9), nil
+	switch {
+	case math.IsNaN(val) || math.IsInf(val, 0):
+		return 0, fmt.Errorf("workload: CPU must be finite: %q", s)
+	case val < 0:
+		return 0, fmt.Errorf("workload: CPU must be non-negative: %q", s)
+	case val*scale >= math.MaxInt64:
+		return 0, fmt.Errorf("workload: CPU overflows int64 nanocores: %q", s)
+	}
+	return int64(val * scale), nil
 }
 
 // FormatMemory converts bytes to a human-readable string.
