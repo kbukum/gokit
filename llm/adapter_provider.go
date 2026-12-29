@@ -85,7 +85,7 @@ func (p *AdapterProvider) Start(_ context.Context) error {
 	return nil
 }
 
-// Stop closes the underlying REST client.
+// Stop closes the underlying HTTP adapter.
 func (p *AdapterProvider) Stop(ctx context.Context) error {
 	p.lifecycle.MarkStopped()
 	return p.adapter.Close(ctx)

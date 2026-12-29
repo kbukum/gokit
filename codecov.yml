@@ -398,9 +398,6 @@ component_management:
     - component_id: httpclient
       name: httpclient
       paths: ["httpclient/**", "!httpclient/*/**"]
-    - component_id: httpclient_rest
-      name: httpclient/rest
-      paths: ["httpclient/rest/**", "!httpclient/rest/*/**"]
     - component_id: httpclient_sse
       name: httpclient/sse
       paths: ["httpclient/sse/**", "!httpclient/sse/*/**"]

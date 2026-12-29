@@ -148,7 +148,7 @@ func TestStreamingIntegration(t *testing.T) {
 				t.Fatalf("resources: requests=%d active=%d releases=%d", requests.Load(), active.Load(), released.Load())
 			}
 			wantHealthy := scenario == "success" || scenario == "cancel"
-			if adapter.REST().HTTP().GetConfig().ResiliencePolicy.IsAvailable() != wantHealthy {
+			if adapter.HTTP().GetConfig().ResiliencePolicy.IsAvailable() != wantHealthy {
 				t.Fatalf("breaker does not reflect terminal %s outcome", scenario)
 			}
 			if scenario == "success" {

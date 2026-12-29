@@ -107,6 +107,9 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **httpclient**: the `httpclient/rest` package is removed; use `httpclient.Get`/`Post`/`Put`/`Patch`/`Delete`.
+- **llm**: `Adapter.REST()` is replaced by `Adapter.HTTP()`.
+- **stream**: `Executor`, `Step`, `StepResult`, `StepProgress` and `StepStatus` are removed; use `chain`.
 - **worker**: `NewPipeline` fails when a stage emits no result or the final result has the wrong type; `KeyedPool` work no longer ends with the first submitter's context.
 - **server**: component health is unhealthy before `Start` and after serving fails.
 - **cache/redis**: a zero TTL applies `default_ttl` (from the store or cache config) and a negative TTL means no expiry, as in the other stores.
@@ -209,6 +212,8 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Fixed
 
+- **cache**: bounded file-store cleanup resumes where it stopped, so every expired entry is eventually removed.
+- **storage**: the component health check contacts the backend instead of only building a URL.
 - **chain / worker**: cleanups run after cancellation, coalesced work survives a canceled submitter, and pipelines no longer report success without a result.
 - **server**: a handler panic under the request timeout no longer crashes the process.
 - **discovery/consul**: registry and discovery calls honor their context, and watching a zero index no longer spins.

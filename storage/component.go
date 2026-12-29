@@ -216,7 +216,8 @@ func (c *Component) Health(ctx context.Context) component.Health {
 	if checker, ok := s.(Checker); ok {
 		probeErr = checker.Check(ctx)
 	} else {
-		_, probeErr = s.URL(ctx, ".health")
+		// Exists is a backend round trip; URL may only format a string.
+		_, probeErr = s.Exists(ctx, ".health")
 	}
 	if probeErr != nil {
 		return component.Health{

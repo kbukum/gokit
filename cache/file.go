@@ -47,6 +47,8 @@ type FileStore struct {
 	defaultTTL    time.Duration
 	clock         func() time.Time
 	mu            sync.Mutex
+	// cleanupCursor is the last entry path the previous bounded cleanup examined.
+	cleanupCursor string
 }
 
 // fileEntry is the on-disk representation of a cache entry. Value is base64-encoded
@@ -185,15 +187,16 @@ func (s *FileStore) Exists(ctx context.Context, key string) (bool, error) {
 	return ok, err
 }
 
-// CleanupExpired scans at most maxEntries files and deletes expired entries,
-// returning the number removed. It is application-invoked maintenance; the store
-// performs no automatic capacity eviction.
+// CleanupExpired examines at most maxEntries files and deletes expired entries,
+// returning the number removed. A bounded pass resumes after the previous one and wraps around, so repeated calls
+// cover every entry. It is application-invoked maintenance; the store performs no automatic capacity eviction.
 func (s *FileStore) CleanupExpired(ctx context.Context, maxEntries int) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	now := s.clock()
 	removed, scanned := 0, 0
+	resumeAfter, last := s.cleanupCursor, ""
 	walkErr := filepath.WalkDir(s.root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -204,10 +207,14 @@ func (s *FileStore) CleanupExpired(ctx context.Context, maxEntries int) (int, er
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
 		}
+		if path <= resumeAfter {
+			return nil
+		}
 		if scanned >= maxEntries {
 			return filepath.SkipAll
 		}
 		scanned++
+		last = path
 		blob, readErr := readBounded(path, s.maxEntryBytes)
 		if readErr != nil {
 			return nil //nolint:nilerr // best-effort cleanup skips unreadable/oversized files
@@ -225,6 +232,11 @@ func (s *FileStore) CleanupExpired(ctx context.Context, maxEntries int) (int, er
 	})
 	if walkErr != nil && !errors.Is(walkErr, os.ErrNotExist) {
 		return removed, fmt.Errorf("cache: cleanup expired: %w", walkErr)
+	}
+	// A pass that did not fill its bound reached the end; start over next time.
+	s.cleanupCursor = ""
+	if scanned > 0 && scanned >= maxEntries {
+		s.cleanupCursor = last
 	}
 	return removed, nil
 }

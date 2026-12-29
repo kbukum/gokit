@@ -1,6 +1,6 @@
 # httpclient
 
-Configurable HTTP client with built-in authentication, TLS, resilience (retry, circuit breaker, rate limiting), and streaming support. Includes a typed REST client for JSON APIs.
+Configurable HTTP client with built-in authentication, TLS, resilience (retry, circuit breaker, rate limiting), and streaming support. Includes typed JSON calls.
 
 ## Install
 
@@ -25,22 +25,20 @@ resp, err := client.Do(ctx, httpclient.Request{
 fmt.Println(resp.StatusCode, string(resp.Body))
 ```
 
-### REST Client (JSON)
+### Typed JSON Calls
 
 ```go
-import "github.com/kbukum/gokit/httpclient/rest"
-
-client, err := rest.New(httpclient.Config{
+client, err := httpclient.New(httpclient.Config{
     BaseURL: "https://api.example.com",
     Auth:    httpclient.BearerAuth("token"),
 })
 
 // Typed GET
-user, err := rest.Get[User](ctx, client, "/users/123")
+user, err := httpclient.Get[User](ctx, client, "/users/123")
 fmt.Println(user.Data.Name)
 
 // Typed POST
-created, err := rest.Post[User](ctx, client, "/users", CreateUserRequest{
+created, err := httpclient.Post[User](ctx, client, "/users", CreateUserRequest{
     Name: "Alice",
 })
 ```
@@ -117,8 +115,7 @@ For raw HTTP/SSE peers, `NewTracingTransport(next, TracingConfig{Tracer: tracer,
 | `Config` | Client configuration (BaseURL, Timeout, Auth, TLS, Retry, CB, RateLimiter) |
 | `Request` / `Response` | HTTP request and response types |
 | `StreamResponse` | Streaming response with SSE reader |
-| `rest.Client` | JSON-focused REST client wrapping base client |
-| `rest.Get[T]` / `Post[T]` / `Put[T]` / `Patch[T]` / `Delete[T]` | Generic typed REST methods |
+| `Get[T]` / `Post[T]` / `Put[T]` / `Patch[T]` / `Delete[T]` | Typed JSON calls with `WithHeader`, `WithQueryParam`, `WithRequestAuth`, `WithIdempotent` |
 | `sse.Reader` | Reusable Server-Sent Events parser |
 | `BearerAuth()` / `BasicAuth()` / `APIKeyAuth()` / `CustomAuth()` | Auth configuration helpers |
 | `DefaultRetryConfig()` / `DefaultCircuitBreakerConfig()` | Sensible resilience defaults |

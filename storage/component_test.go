@@ -13,15 +13,19 @@ import (
 
 // stubStorage is a minimal in-memory Storage for component/factory tests.
 type stubStorage struct {
-	urlErr error
+	urlErr    error
+	existsErr error
 }
 
 func (s *stubStorage) Upload(context.Context, string, io.Reader) error { return nil }
 func (s *stubStorage) Download(context.Context, string) (io.ReadCloser, error) {
 	return io.NopCloser(strings.NewReader("")), nil
 }
-func (s *stubStorage) Delete(context.Context, string) error         { return nil }
-func (s *stubStorage) Exists(context.Context, string) (bool, error) { return false, nil }
+func (s *stubStorage) Delete(context.Context, string) error { return nil }
+func (s *stubStorage) Exists(context.Context, string) (bool, error) {
+	return false, s.existsErr
+}
+
 func (s *stubStorage) URL(context.Context, string) (string, error) {
 	return "https://stub/x", s.urlErr
 }
@@ -122,7 +126,7 @@ func TestComponentHealthUninitialized(t *testing.T) {
 
 func TestComponentHealthProbeFailure(t *testing.T) {
 	t.Parallel()
-	reg := stubRegistry(t, &stubStorage{urlErr: errors.New("probe boom")})
+	reg := stubRegistry(t, &stubStorage{existsErr: errors.New("probe boom")})
 	c := NewComponent(reg, Config{Provider: ProviderLocal, Enabled: true}, nil)
 	ctx := context.Background()
 	if err := c.Start(ctx); err != nil {

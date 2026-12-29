@@ -13,7 +13,7 @@
 //   - [Provider] interface: the canonical LLM-provider contract (Execute + Stream + Capabilities + CountTokens)
 //   - [Echo]: a deterministic, dependency-free [Provider] for local composition and tests
 //   - [Dialect] interface: maps universal types to/from provider-specific HTTP format
-//   - [Adapter]: composes gokit's REST client + a Dialect to create a complete LLM client
+//   - [Adapter]: composes gokit's HTTP adapter + a Dialect to create a complete LLM client
 //   - [DialectRegistry]: explicit, isolated, thread-safe registry of dialect drivers
 //   - Convenience helpers: [Complete], [CompleteStructured]
 //

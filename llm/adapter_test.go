@@ -262,7 +262,7 @@ func TestAdapter_IsAvailable_NoHealthPath(t *testing.T) {
 		t.Fatalf("error: %v", err)
 	}
 
-	// Without health path, delegates to REST client which checks circuit breaker state
+	// Without health path, delegates to the HTTP adapter which checks circuit breaker state
 	if !a.IsAvailable(context.Background()) {
 		t.Error("IsAvailable() = false, want true (no CB configured)")
 	}
@@ -391,8 +391,8 @@ func TestAdapter_REST_Returns_Client(t *testing.T) {
 		t.Fatalf("error: %v", err)
 	}
 
-	if a.REST() == nil {
-		t.Error("REST() returned nil")
+	if a.HTTP() == nil {
+		t.Error("HTTP() returned nil")
 	}
 }
 

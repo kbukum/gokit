@@ -8,7 +8,6 @@ import (
 	"net/http"
 
 	"github.com/kbukum/gokit/httpclient"
-	"github.com/kbukum/gokit/httpclient/rest"
 )
 
 // Sentinel errors.
@@ -20,10 +19,9 @@ var (
 
 // Adapter is a config-driven LLM client that works with any provider via the Dialect pattern.
 //
-// It composes gokit's REST client (which wraps the HTTP adapter) with a Dialect that handles provider-specific request/response mapping.
+// It composes gokit's HTTP adapter with a Dialect that handles provider-specific request/response mapping.
 // This gives you:
-//   - TLS, auth, resilience, timeout from the HTTP adapter
-//   - JSON encoding/decoding from the REST client
+//   - TLS, auth, resilience, timeout and typed JSON calls from the HTTP adapter
 //   - Provider-specific mapping from the Dialect
 //
 // Adapter implements:
@@ -31,7 +29,7 @@ var (
 //   - provider.Streamable[CompletionRequest, CompletionResponse, StreamEvent]
 //   - provider.Closeable
 type Adapter struct {
-	rest         *rest.Client
+	http         *httpclient.Adapter
 	dialect      Dialect
 	model        string
 	temp         float64
@@ -74,26 +72,26 @@ func newAdapter(dialect Dialect, cfg Config) (*Adapter, error) {
 	if err := cfg.StreamLimits.validate(); err != nil {
 		return nil, err
 	}
-	restCfg := httpclient.Config{
+	httpCfg := httpclient.Config{
 		BaseURL:        cfg.BaseURL,
 		Name:           cfg.Name,
 		Timeout:        cfg.Timeout,
 		Auth:           cfg.Auth,
 		TLS:            cfg.TLS,
-		DefaultHeaders: cfg.Headers,
+		DefaultHeaders: jsonHeaders(cfg.Headers),
 		Stream:         cfg.Stream,
 		EndpointPolicy: cfg.EndpointPolicy,
 	}
 	if cfg.ResiliencePolicy != nil {
-		restCfg.ResiliencePolicy = cfg.ResiliencePolicy
+		httpCfg.ResiliencePolicy = cfg.ResiliencePolicy
 	}
-	client, err := rest.New(restCfg)
+	client, err := httpclient.New(httpCfg)
 	if err != nil {
-		return nil, fmt.Errorf("llm: create rest client: %w", err)
+		return nil, fmt.Errorf("llm: create http client: %w", err)
 	}
 
 	return &Adapter{
-		rest:         client,
+		http:         client,
 		dialect:      dialect,
 		model:        cfg.Model,
 		temp:         cfg.Temperature,
@@ -102,25 +100,35 @@ func newAdapter(dialect Dialect, cfg Config) (*Adapter, error) {
 	}, nil
 }
 
+// jsonHeaders returns a copy of headers with JSON Content-Type and Accept defaults.
+func jsonHeaders(headers map[string]string) map[string]string {
+	out := map[string]string{"Content-Type": "application/json", "Accept": "application/json"}
+	for k, v := range headers {
+		delete(out, http.CanonicalHeaderKey(k))
+		out[k] = v
+	}
+	return out
+}
+
 // --- provider.Provider interface ---
 
 // Name returns the adapter name.
-func (a *Adapter) Name() string { return a.rest.Name() }
+func (a *Adapter) Name() string { return a.http.Name() }
 
 // IsAvailable checks if the LLM provider is reachable.
-// Uses the dialect's health endpoint if available, otherwise delegates to the REST client.
+// Uses the dialect's health endpoint if available, otherwise delegates to the HTTP adapter.
 func (a *Adapter) IsAvailable(ctx context.Context) bool {
 	if hp := a.dialect.HealthPath(); hp != "" {
-		_, err := rest.Get[json.RawMessage](ctx, a.rest, hp)
+		_, err := httpclient.Get[json.RawMessage](ctx, a.http, hp)
 		return err == nil
 	}
-	return a.rest.IsAvailable(ctx)
+	return a.http.IsAvailable(ctx)
 }
 
 // --- provider.Closeable interface ---
 
 // Close releases resources.
-func (a *Adapter) Close(ctx context.Context) error { return a.rest.Close(ctx) }
+func (a *Adapter) Close(ctx context.Context) error { return a.http.Close(ctx) }
 
 // --- provider.RequestResponse[CompletionRequest, CompletionResponse] interface ---
 
@@ -133,7 +141,7 @@ func (a *Adapter) Execute(ctx context.Context, req CompletionRequest) (Completio
 		return CompletionResponse{}, fmt.Errorf("llm: build request: %w", err)
 	}
 
-	resp, err := rest.Post[json.RawMessage](ctx, a.rest, a.dialect.ChatPath(), body, rest.WithIdempotent())
+	resp, err := httpclient.Post[json.RawMessage](ctx, a.http, a.dialect.ChatPath(), body, httpclient.WithIdempotent())
 	if err != nil {
 		return CompletionResponse{}, fmt.Errorf("llm: execute: %w", err)
 	}
@@ -155,7 +163,7 @@ func (a *Adapter) Stream(ctx context.Context, req CompletionRequest) (<-chan Str
 
 func (a *Adapter) stream(ctx context.Context, req CompletionRequest, finished func(error)) (<-chan StreamEvent, error) {
 	// Keep final event delivery bounded even after HTTP completion cancels its transport context.
-	ctx, cancel := context.WithTimeout(ctx, a.rest.HTTP().GetConfig().Stream.TotalTimeout)
+	ctx, cancel := context.WithTimeout(ctx, a.http.GetConfig().Stream.TotalTimeout)
 	a.applyDefaults(&req)
 	req.Stream = true
 
@@ -165,7 +173,7 @@ func (a *Adapter) stream(ctx context.Context, req CompletionRequest, finished fu
 		return nil, fmt.Errorf("llm: build stream request: %w", err)
 	}
 
-	streamResp, err := a.rest.HTTP().DoStream(ctx, httpclient.Request{
+	streamResp, err := a.http.DoStream(ctx, httpclient.Request{
 		Method:                  http.MethodPost,
 		Path:                    a.dialect.ChatPath(),
 		Body:                    body,
@@ -189,8 +197,8 @@ func (a *Adapter) stream(ctx context.Context, req CompletionRequest, finished fu
 // Dialect returns the dialect used by this adapter.
 func (a *Adapter) Dialect() Dialect { return a.dialect }
 
-// REST returns the underlying REST client for advanced use cases.
-func (a *Adapter) REST() *rest.Client { return a.rest }
+// HTTP returns the underlying HTTP adapter for advanced use cases.
+func (a *Adapter) HTTP() *httpclient.Adapter { return a.http }
 
 // --- internal ---
 
