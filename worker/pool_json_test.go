@@ -6,9 +6,8 @@ import (
 	"time"
 )
 
-// TestPoolConfigGoldenJSON locks the cross-kit wire form of a PoolConfig: snake_case keys, the
-// grace period as a lossless duration string, and snake_case dispatch/overflow enums. It stays
-// byte-interchangeable with the sibling kits.
+// TestPoolConfigGoldenJSON locks the wire form of a PoolConfig: snake_case keys, the
+// grace period as a lossless duration string, and snake_case dispatch/overflow enums.
 func TestPoolConfigGoldenJSON(t *testing.T) {
 	t.Parallel()
 

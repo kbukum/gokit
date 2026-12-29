@@ -6,8 +6,7 @@ import (
 )
 
 // Default safety bounds for vector operations. They cap resource use at every trust
-// boundary so a single request cannot exhaust memory or overwhelm a backend. Values
-// match the cross-kit defaults.
+// boundary so a single request cannot exhaust memory or overwhelm a backend.
 const (
 	// DefaultMaxSearchLimit bounds the number of results a single search may request.
 	DefaultMaxSearchLimit = 1000

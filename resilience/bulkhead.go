@@ -11,8 +11,8 @@ import (
 
 // Common bulkhead errors. These are typed AppErrors so callers can branch on
 // the error code, while errors.Is still matches the sentinels. Capacity
-// rejection is backpressure, so both classify as rate-limited/429 (matching the
-// cross-kit contract) rather than service-unavailable.
+// rejection is backpressure, so both classify as rate-limited/429
+// rather than service-unavailable.
 var (
 	ErrBulkheadFull    = apperr.New(apperr.ErrCodeRateLimited, "bulkhead is full")
 	ErrBulkheadTimeout = apperr.New(apperr.ErrCodeRateLimited, "bulkhead wait timeout")

@@ -3,7 +3,7 @@ package resilience
 import "time"
 
 // RetryPreset names a retry configuration tuned for a common integration pattern.
-// Presets keep call sites declarative and consistent with the sibling kits.
+// Presets keep call sites declarative and consistent.
 type RetryPreset int
 
 const (

@@ -92,7 +92,7 @@ func TestHeadersConfig_Disabled(t *testing.T) {
 	}
 }
 
-// The default Permissions-Policy is the eight-directive shared cross-kit policy
+// The default Permissions-Policy is the eight-directive policy
 // (accelerometer, camera, geolocation, gyroscope, magnetometer, microphone,
 // payment, usb), each locked to the empty allowlist.
 func TestHeadersConfig_PermissionsPolicyEightDirectives(t *testing.T) {

@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-// TestAccumulatorSettingsGoldenJSON locks the cross-kit wire form of AccumulatorSettings and its
+// TestAccumulatorSettingsGoldenJSON locks the wire form of AccumulatorSettings and its
 // tagged TriggerSpec variants: snake_case keys, ttl as a lossless duration string, and
-// {"type":...} trigger tags shared byte-for-byte with the sibling kits.
+// {"type":...} trigger tags.
 func TestAccumulatorSettingsGoldenJSON(t *testing.T) {
 	t.Parallel()
 
@@ -51,7 +51,7 @@ func TestAccumulatorSettingsOmitsDefaults(t *testing.T) {
 }
 
 // TestAccumulatorSettingsKeepAliveDefault locks that keep_alive defaults to true when absent from
-// the wire, matching the cross-kit default.
+// the wire.
 func TestAccumulatorSettingsKeepAliveDefault(t *testing.T) {
 	t.Parallel()
 

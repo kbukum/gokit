@@ -37,7 +37,7 @@ func (t EventType) String() string {
 }
 
 // MarshalJSON encodes the event type as its snake_case wire string (e.g. "progress"). A
-// string discriminant is reorder-safe and shared byte-for-byte across kits, unlike the
+// string discriminant is reorder-safe, unlike the
 // underlying integer index.
 func (t EventType) MarshalJSON() ([]byte, error) {
 	return json.Marshal(t.String())
@@ -79,7 +79,7 @@ type Event[O any] struct {
 	Metadata  map[string]any `json:"metadata,omitempty"`
 }
 
-// eventWire is the cross-kit JSON shape of an Event. Error is carried as a message string
+// eventWire is the JSON shape of an Event. Error is carried as a message string
 // because the error interface has no stable wire form (a bare errors.New value encodes as
 // {} and cannot be decoded back), so error events would otherwise not round-trip.
 type eventWire[O any] struct {
@@ -93,8 +93,8 @@ type eventWire[O any] struct {
 	Metadata  map[string]any `json:"metadata,omitempty"`
 }
 
-// MarshalJSON encodes the event on the cross-kit wire form, mapping any error to its message
-// string so error events serialize losslessly and identically across kits.
+// MarshalJSON encodes the event on the wire form, mapping any error to its message
+// string so error events serialize losslessly.
 func (e Event[O]) MarshalJSON() ([]byte, error) {
 	w := eventWire[O]{
 		Type:      e.Type,
@@ -111,7 +111,7 @@ func (e Event[O]) MarshalJSON() ([]byte, error) {
 	return json.Marshal(w)
 }
 
-// UnmarshalJSON decodes the cross-kit wire form produced by MarshalJSON, reconstructing a
+// UnmarshalJSON decodes the wire form produced by MarshalJSON, reconstructing a
 // non-empty error string as a plain error so error events round-trip.
 func (e *Event[O]) UnmarshalJSON(data []byte) error {
 	var w eventWire[O]

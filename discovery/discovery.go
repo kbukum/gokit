@@ -20,8 +20,7 @@ var (
 // Its JSON encoding is gokit's stable discovery contract: snake_case field
 // names, a tri-state Health that is always one of "unknown"/"healthy"/
 // "unhealthy", and an omitted Weight that decodes to 1. It is the shape gokit
-// emits and accepts across its discovery backends; cross-kit alignment with
-// rskit is tracked separately and is not yet byte-for-byte identical.
+// emits and accepts across its discovery backends.
 type ServiceInstance struct {
 	ID       string            `json:"id"`
 	Name     string            `json:"name"`

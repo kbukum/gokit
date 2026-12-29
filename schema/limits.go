@@ -19,7 +19,6 @@ type ValidationLimits struct {
 }
 
 // DefaultLimits returns the default structural limits applied when none are specified.
-// The values mirror the cross-kit defaults.
 func DefaultLimits() ValidationLimits {
 	return ValidationLimits{
 		MaxDepth:            128,

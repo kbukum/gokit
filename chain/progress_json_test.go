@@ -7,7 +7,7 @@ import (
 	"github.com/kbukum/gokit/chain"
 )
 
-// TestStepProgressGoldenJSON locks the cross-kit wire contract for StepProgress:
+// TestStepProgressGoldenJSON locks the wire contract for StepProgress:
 // snake_case keys, status vocabulary, and message omitted when empty.
 func TestStepProgressGoldenJSON(t *testing.T) {
 	t.Parallel()

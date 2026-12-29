@@ -2,7 +2,7 @@ package bench
 
 import "time"
 
-// RunResult holds bounded run summaries in the SchemaVersion 2.0 envelope. Detailed records are read through ResultStore; sibling-kit v2 interchange requires their corresponding schema update.
+// RunResult holds bounded run summaries in the SchemaVersion 2.0 envelope. Detailed records are read through ResultStore.
 type RunResult struct {
 	ID                   string                  `json:"id"`
 	Timestamp            time.Time               `json:"timestamp"`

@@ -55,7 +55,7 @@ func TestProgressEventGoldenJSON(t *testing.T) {
 }
 
 // TestProgressUnknownTotalGoldenJSON locks the unknown-total wire shape: total and percent
-// are both omitted (matches rskit's skip-when-none encoding).
+// are both omitted.
 func TestProgressUnknownTotalGoldenJSON(t *testing.T) {
 	t.Parallel()
 
@@ -137,7 +137,7 @@ func TestEventTypeJSONRoundTrip(t *testing.T) {
 }
 
 // TestErrorEventJSONRoundTrip confirms an error event serializes its error as a wire string
-// and decodes back into a non-nil error, so error events survive a cross-kit round trip
+// and decodes back into a non-nil error, so error events survive a round trip
 // instead of collapsing to an empty object.
 func TestErrorEventJSONRoundTrip(t *testing.T) {
 	t.Parallel()

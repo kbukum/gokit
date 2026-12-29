@@ -10,7 +10,7 @@ import (
 
 // AccumulatorSettings describes an accumulator's TTL, capacity, and flush triggers in a
 // serde-loadable form that carries no closures or trait objects, so it can be loaded from
-// configuration and shared across kits. Call BuildConfig to instantiate the concrete, still
+// configuration. Call BuildConfig to instantiate the concrete, still
 // pluggable Config from the settings; custom triggers, measurers, and handlers remain available
 // by setting them on the returned Config in code.
 //
@@ -27,7 +27,7 @@ type AccumulatorSettings struct {
 	Triggers []TriggerSpec
 }
 
-// DefaultAccumulatorSettings returns settings with the cross-kit defaults: no TTL, keep-alive
+// DefaultAccumulatorSettings returns the default settings: no TTL, keep-alive
 // enabled, unbounded capacity, and no triggers.
 func DefaultAccumulatorSettings() AccumulatorSettings {
 	return AccumulatorSettings{KeepAlive: true}
@@ -40,7 +40,7 @@ type accumulatorSettingsWire struct {
 	Triggers  []TriggerSpec `json:"triggers"`
 }
 
-// MarshalJSON encodes the settings on the cross-kit wire form, emitting TTL as a lossless
+// MarshalJSON encodes the settings on the wire form, emitting TTL as a lossless
 // duration string and omitting ttl/max_size when zero.
 func (s AccumulatorSettings) MarshalJSON() ([]byte, error) {
 	w := accumulatorSettingsWire{
@@ -57,7 +57,7 @@ func (s AccumulatorSettings) MarshalJSON() ([]byte, error) {
 	return json.Marshal(w)
 }
 
-// UnmarshalJSON decodes the cross-kit wire form, parsing the TTL duration string and defaulting
+// UnmarshalJSON decodes the wire form, parsing the TTL duration string and defaulting
 // keep_alive to true when the key is absent.
 func (s *AccumulatorSettings) UnmarshalJSON(data []byte) error {
 	w := accumulatorSettingsWire{KeepAlive: true}

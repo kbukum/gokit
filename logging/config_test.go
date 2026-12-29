@@ -159,7 +159,7 @@ func TestConfigCallerWireKeyIsCaller(t *testing.T) {
 		t.Fatalf("decode config: %v", err)
 	}
 	if !cfg.Caller {
-		t.Fatal("caller is the loadable cross-kit key; with_caller must not replace it")
+		t.Fatal("caller is the loadable key; with_caller must not replace it")
 	}
 }
 
