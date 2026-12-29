@@ -466,15 +466,16 @@ func main() {
 		WithMetrics("orders", "group").
 		WithTracing().
 		Build()
-	consumer, _ := kafkaconsumer.NewConsumer(
-		messaging.Config{Adapter: "kafka", ConsumerGroup: "group", Subscriptions: []string{"orders.created"}},
-		kafka.Config{},
-		"orders.created",
-		log,
-	)
+	consumer, _ := kafkaconsumer.NewManagedConsumer(kafkaconsumer.ManagedConsumerConfig{
+		Common:  messaging.Config{Adapter: "kafka", ConsumerGroup: "group", Subscriptions: []string{"orders.created"}},
+		Config:  kafka.Config{},
+		Topic:   "orders.created",
+		Handler: resHandler,
+		Log:     log,
+	})
 	kafkaComponent := kafka.NewComponent(kafka.Config{}, log)
 	kafkaComponent.SetProducer(kafkaProducer)
-	kafkaComponent.AddConsumer(messaging.AsRunner(consumer, resHandler))
+	_ = kafkaComponent.AddConsumer(ctx, consumer)
 	_ = components.Register(kafkaComponent)
 
 	// 3. Event publisher for publishing domain events

@@ -3,6 +3,9 @@ package consumer
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -12,14 +15,18 @@ import (
 	"github.com/kbukum/gokit/logging"
 	"github.com/kbukum/gokit/messaging"
 	"github.com/kbukum/gokit/messaging/kafka"
+	"github.com/kbukum/gokit/util"
 )
 
 type fakeKafkaReader struct {
 	fetch     chan kafkago.Message
 	readErr   error
 	commitErr error
-	committed int
-	closed    bool
+	// failCommits limits commitErr to that many commits; zero fails every commit.
+	failCommits int
+	committed   int
+	offsets     []int64
+	closed      bool
 }
 
 func (r *fakeKafkaReader) next(ctx context.Context) (kafkago.Message, error) {
@@ -48,9 +55,19 @@ func (r *fakeKafkaReader) FetchMessage(ctx context.Context) (kafkago.Message, er
 
 func (r *fakeKafkaReader) CommitMessages(_ context.Context, msgs ...kafkago.Message) error {
 	if r.commitErr != nil {
-		return r.commitErr
+		err := r.commitErr
+		if r.failCommits > 0 {
+			r.failCommits--
+			if r.failCommits == 0 {
+				r.commitErr = nil
+			}
+		}
+		return err
 	}
 	r.committed += len(msgs)
+	for i := range msgs {
+		r.offsets = append(r.offsets, msgs[i].Offset)
+	}
 	return nil
 }
 
@@ -66,6 +83,8 @@ func newTestConsumer(r kafkaReader, strategy messaging.CommitStrategy) *Consumer
 		log:            logging.MustNew(&logging.Config{Level: "error"}, "test").WithComponent("kafka.consumer"),
 		errCount:       &errCount,
 		commitStrategy: strategy,
+		clock:          util.SystemClock{},
+		closed:         make(chan struct{}),
 	}
 }
 
@@ -126,19 +145,155 @@ func TestConsumerSurfacesCommitFailure(t *testing.T) {
 	}
 }
 
-func TestConsumerReturnsHandlerErrorWithoutCommitting(t *testing.T) {
-	fetch := make(chan kafkago.Message, 1)
-	fetch <- kafkago.Message{Topic: "orders", Value: []byte("x")}
-	r := &fakeKafkaReader{fetch: fetch}
-	c := newTestConsumer(r, messaging.CommitAfterHandlerSuccess)
-	handlerErr := errors.New("handler failed")
+// instantClock fires every timer at once and records the requested delays.
+type instantClock struct {
+	util.SystemClock
+	delays []time.Duration
+}
 
-	err := c.Consume(context.Background(), func(context.Context, messaging.Message) error { return handlerErr })
-	if !errors.Is(err, handlerErr) {
-		t.Fatalf("Consume = %v, want handler error", err)
+func (c *instantClock) NewTimer(d time.Duration) util.Timer {
+	c.delays = append(c.delays, d)
+	return c.SystemClock.NewTimer(0)
+}
+
+func twoMessages() chan kafkago.Message {
+	fetch := make(chan kafkago.Message, 2)
+	fetch <- kafkago.Message{Topic: "orders", Value: []byte("a"), Offset: 1}
+	fetch <- kafkago.Message{Topic: "orders", Value: []byte("b"), Offset: 2}
+	return fetch
+}
+
+func TestConsumerRetriesFailedMessageBeforeMovingOn(t *testing.T) {
+	r := &fakeKafkaReader{fetch: twoMessages()}
+	c := newTestConsumer(r, messaging.CommitAfterHandlerSuccess)
+	clock := &instantClock{}
+	c.clock = clock
+
+	ctx, cancel := context.WithCancel(context.Background())
+	var handled []int64
+	var status []error
+	err := c.Consume(ctx, func(_ context.Context, msg messaging.Message) error {
+		handled = append(handled, msg.Offset)
+		status = append(status, c.ConsumeStatus())
+		switch {
+		case len(handled) < 3:
+			return errors.New("dependency down")
+		case msg.Offset == 2:
+			cancel()
+		}
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Consume = %v, want context.Canceled", err)
 	}
-	if r.committed != 0 {
-		t.Fatalf("committed = %d, want no commit on handler failure (offset stays for redelivery)", r.committed)
+	if !slices.Equal(handled, []int64{1, 1, 1, 2}) {
+		t.Fatalf("handled offsets = %v, want the failed message retried in place", handled)
+	}
+	if !slices.Equal(r.offsets, []int64{1, 2}) {
+		t.Fatalf("committed offsets = %v, want each committed after success", r.offsets)
+	}
+	if !slices.Equal(clock.delays, []time.Duration{time.Second, 2 * time.Second}) {
+		t.Fatalf("retry delays = %v, want doubling backoff", clock.delays)
+	}
+	if status[1] == nil || status[3] != nil {
+		t.Fatalf("consume status = %v, want a failure only while retrying", status)
+	}
+}
+
+func TestConsumerSkipsTerminalFailures(t *testing.T) {
+	r := &fakeKafkaReader{fetch: twoMessages()}
+	c := newTestConsumer(r, messaging.CommitAfterHandlerSuccess)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	err := c.Consume(ctx, func(_ context.Context, msg messaging.Message) error {
+		if msg.Offset == 1 {
+			return fmt.Errorf("undecodable: %w", messaging.ErrTerminal)
+		}
+		cancel()
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Consume = %v, want context.Canceled", err)
+	}
+	if !slices.Equal(r.offsets, []int64{1, 2}) {
+		t.Fatalf("committed offsets = %v, want the terminal failure committed", r.offsets)
+	}
+}
+
+func TestConsumerAutoCommitContinuesAfterFailure(t *testing.T) {
+	r := &fakeKafkaReader{fetch: twoMessages()}
+	c := newTestConsumer(r, messaging.CommitAuto)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	var handled []int64
+	err := c.Consume(ctx, func(_ context.Context, msg messaging.Message) error {
+		handled = append(handled, msg.Offset)
+		if msg.Offset == 2 {
+			cancel()
+		}
+		return errors.New("handler failed")
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Consume = %v, want context.Canceled", err)
+	}
+	if !slices.Equal(handled, []int64{1, 2}) {
+		t.Fatalf("handled offsets = %v, want consumption to continue", handled)
+	}
+}
+
+func TestConsumerCloseEndsRetryWithoutCommit(t *testing.T) {
+	r := &fakeKafkaReader{fetch: twoMessages()}
+	c := newTestConsumer(r, messaging.CommitAfterHandlerSuccess)
+
+	err := c.Consume(context.Background(), func(context.Context, messaging.Message) error {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+		return errors.New("handler failed")
+	})
+	if !errors.Is(err, messaging.ErrClosed) {
+		t.Fatalf("Consume = %v, want messaging.ErrClosed", err)
+	}
+	if len(r.offsets) != 0 {
+		t.Fatalf("committed offsets = %v, want none", r.offsets)
+	}
+}
+
+func TestConsumerClosedReaderEndsConsume(t *testing.T) {
+	c := newTestConsumer(&fakeKafkaReader{readErr: io.EOF}, messaging.CommitAuto)
+
+	err := c.Consume(context.Background(), func(context.Context, messaging.Message) error { return nil })
+	if !errors.Is(err, messaging.ErrClosed) {
+		t.Fatalf("Consume = %v, want messaging.ErrClosed", err)
+	}
+}
+
+func TestManagedConsumerRestartsAfterCommitFailure(t *testing.T) {
+	r := &fakeKafkaReader{fetch: twoMessages(), commitErr: errors.New("rebalance in progress"), failCommits: 1}
+	handled := make(chan int64, 2)
+	mc, err := newManagedConsumer(newTestConsumer(r, messaging.CommitAfterHandlerSuccess), ManagedConsumerConfig{
+		Common: messaging.Config{ConsumerGroup: "workers"},
+		Handler: func(_ context.Context, msg messaging.Message) error {
+			handled <- msg.Offset
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := mc.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = mc.Stop(context.Background()) })
+	for _, want := range []int64{1, 2} {
+		select {
+		case got := <-handled:
+			if got != want {
+				t.Fatalf("handled offset %d, want %d", got, want)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("consumer did not restart after a commit failure")
+		}
 	}
 }
 
@@ -173,17 +328,6 @@ func TestConsumerStatsDelegatesToReader(t *testing.T) {
 	c := newTestConsumer(&fakeKafkaReader{}, messaging.CommitAuto)
 	if got := c.Stats(); got.Topic != "" {
 		t.Fatalf("Stats = %#v, want zero-value from fake reader", got)
-	}
-}
-
-func TestAsRunnerWrapsConsumer(t *testing.T) {
-	c := newTestConsumer(&fakeKafkaReader{}, messaging.CommitAuto)
-	runner := AsRunner(c, func(context.Context, messaging.Message) error { return nil })
-	if runner == nil {
-		t.Fatal("AsRunner returned nil runner")
-	}
-	if runner.Topic() != "orders" {
-		t.Fatalf("runner topic = %q, want orders", runner.Topic())
 	}
 }
 

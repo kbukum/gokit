@@ -2,7 +2,10 @@ package consumer
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -12,6 +15,7 @@ import (
 	"github.com/kbukum/gokit/messaging"
 	"github.com/kbukum/gokit/messaging/kafka"
 	"github.com/kbukum/gokit/resilience"
+	"github.com/kbukum/gokit/util"
 )
 
 // Consumer wraps a kafka-go Reader with TLS/SASL, backoff, and gokit logging.
@@ -23,7 +27,14 @@ type Consumer struct {
 	failures       int
 	errCount       *atomic.Int64 // tracks kafka-go internal error count for rate-limiting
 	commitStrategy messaging.CommitStrategy
+	clock          util.TimerClock
+	closed         chan struct{}
+	closeOnce      sync.Once
+	// retrying is the last handler failure while its message is retried.
+	retrying atomic.Pointer[error]
 }
+
+var _ messaging.ConsumerStatus = (*Consumer)(nil)
 
 // NewConsumer creates a new Kafka consumer for a single topic.
 func NewConsumer(common messaging.Config, cfg kafka.Config, topic string, log *logging.Logger) (*Consumer, error) {
@@ -95,11 +106,14 @@ func NewConsumer(common messaging.Config, cfg kafka.Config, topic string, log *l
 		log:            clog,
 		errCount:       &errCount,
 		commitStrategy: common.CommitStrategy,
+		clock:          util.SystemClock{},
+		closed:         make(chan struct{}),
 	}, nil
 }
 
-// Consume reads messages in a loop, calling handler for each one. It blocks until ctx is canceled
-// or an unrecoverable error occurs.
+// Consume handles messages one at a time until ctx is canceled, the consumer is closed or a commit fails.
+//
+// With CommitAfterHandlerSuccess a failed message is handled again, after a delay that doubles from [messaging.DefaultRetryDelay] to [messaging.DefaultMaxRetryDelay], until it succeeds, so no later offset is committed past it; the consumer's partitions wait meanwhile, and [Consumer.ConsumeStatus] reports the failure. A failure wrapping [messaging.ErrTerminal] is logged, committed and skipped; use dead-letter middleware to keep it. With CommitAuto the offset is committed on read, so a failed message is logged and skipped.
 func (c *Consumer) Consume(ctx context.Context, handler messaging.MessageHandler) error {
 	c.log.DebugCtx(ctx, "Starting consume loop", map[string]any{
 		"topic":   c.topic,
@@ -118,6 +132,10 @@ func (c *Consumer) Consume(ctx context.Context, handler messaging.MessageHandler
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
+			// kafka-go reports a closed reader as io.EOF.
+			if errors.Is(err, io.EOF) {
+				return messaging.ErrClosed
+			}
 			if retryErr := c.handleFailure(ctx, err); retryErr != nil {
 				return retryErr
 			}
@@ -133,13 +151,7 @@ func (c *Consumer) Consume(ctx context.Context, handler messaging.MessageHandler
 			c.errCount.Store(0)
 		}
 
-		domainMsg := kafka.FromKafkaMessage(msg)
-		if err := handler(ctx, domainMsg); err != nil {
-			c.log.ErrorCtx(ctx, "Message processing failed", map[string]any{
-				"error":  err.Error(),
-				"topic":  domainMsg.Topic,
-				"offset": domainMsg.Offset,
-			})
+		if err := c.deliver(ctx, handler, msg); err != nil {
 			return err
 		}
 		if c.commitStrategy == messaging.CommitAfterHandlerSuccess {
@@ -147,6 +159,57 @@ func (c *Consumer) Consume(ctx context.Context, handler messaging.MessageHandler
 				return fmt.Errorf("kafka commit message: %w", err)
 			}
 		}
+	}
+}
+
+// deliver calls handler until msg may be committed; it returns an error only when consumption ends first.
+func (c *Consumer) deliver(ctx context.Context, handler messaging.MessageHandler, msg kafkago.Message) error {
+	defer c.retrying.Store(nil)
+	for attempt := 1; ; attempt++ {
+		domainMsg := kafka.FromKafkaMessage(msg)
+		err := handler(ctx, domainMsg)
+		if err == nil {
+			return nil
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		retry := c.commitStrategy == messaging.CommitAfterHandlerSuccess && !errors.Is(err, messaging.ErrTerminal)
+		c.log.ErrorCtx(ctx, "Message processing failed", map[string]any{
+			"error":   err.Error(),
+			"topic":   domainMsg.Topic,
+			"offset":  domainMsg.Offset,
+			"attempt": attempt,
+			"retry":   retry,
+		})
+		if !retry {
+			return nil
+		}
+		c.retrying.Store(&err)
+		if err := c.wait(ctx, resilience.CalculateBackoff(attempt, messaging.DefaultRetryDelay, messaging.DefaultMaxRetryDelay)); err != nil {
+			return err
+		}
+	}
+}
+
+// ConsumeStatus implements [messaging.ConsumerStatus]: it returns the handler failure of a message being retried.
+func (c *Consumer) ConsumeStatus() error {
+	if err := c.retrying.Load(); err != nil {
+		return *err
+	}
+	return nil
+}
+
+func (c *Consumer) wait(ctx context.Context, d time.Duration) error {
+	timer := c.clock.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-c.closed:
+		return messaging.ErrClosed
+	case <-timer.C():
+		return nil
 	}
 }
 
@@ -175,12 +238,7 @@ func (c *Consumer) handleFailure(ctx context.Context, err error) error {
 		Jitter:         0,
 	})
 
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-time.After(backoff):
-		return nil
-	}
+	return c.wait(ctx, backoff)
 }
 
 // Topic returns the consumer's topic.
@@ -198,5 +256,6 @@ func (c *Consumer) Close() error {
 		"topic":   c.topic,
 		"groupID": c.groupID,
 	})
+	c.closeOnce.Do(func() { close(c.closed) })
 	return c.reader.Close()
 }
