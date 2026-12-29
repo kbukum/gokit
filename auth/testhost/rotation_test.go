@@ -38,7 +38,7 @@ func TestReloginRetiresOldAccessButPreservesFamilyLogout(t *testing.T) {
 		t.Fatal(err)
 	}
 	oldJar.SetCookies(origin, oldCookies)
-	oldClient := &http.Client{Transport: client.Transport, Jar: oldJar, Timeout: time.Second}
+	oldClient := &http.Client{Transport: client.Transport, Jar: oldJar, Timeout: hangGuard}
 	rejected := request(t, oldClient, http.MethodGet, host.Origin()+"/auth/session", "", "")
 	if rejected.StatusCode != http.StatusUnauthorized {
 		t.Fatal("relogin left the old browser credential active")
@@ -112,7 +112,7 @@ func TestStaleRevokedCookieRecoversThroughLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	lostJar.SetCookies(origin, stale)
-	lost := &http.Client{Transport: client.Transport, Jar: lostJar, Timeout: time.Second}
+	lost := &http.Client{Transport: client.Transport, Jar: lostJar, Timeout: hangGuard}
 	if logout := request(t, lost, http.MethodPost, host.Origin()+"/auth/logout", "{}", first.CSRFToken); logout.StatusCode != http.StatusNoContent {
 		t.Fatal("logout failed")
 	}
