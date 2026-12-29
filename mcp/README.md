@@ -6,7 +6,7 @@
 
 Every `tools/call` runs a fail-closed chain — any step short-circuits to an audited MCP error result:
 
-```
+```text
 allow-list → input-size limit → schema validation → authorization
   → registry dispatch (destructive-tool human gate) → result-size limit
   → output schema validation → audit

@@ -1,0 +1,8 @@
+{
+  "name": "gokit-markdown-checks",
+  "private": true,
+  "description": "Pinned Markdown lint and offline link checks for make markdown-check",
+  "devDependencies": {
+    "markdownlint-cli2": "0.25.0"
+  }
+}

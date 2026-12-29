@@ -4,7 +4,7 @@ This policy applies once a module reaches `1.0.0`. While in `0.x.y` we may remov
 
 ## Lifecycle of a deprecated API
 
-```
+```text
    stable ──► deprecated ──► removed
               ↑           ↑
               MINOR       MAJOR

@@ -44,7 +44,7 @@ func main() {
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Ptr[T]()` / `Deref[T]()` | Pointer creation and safe dereference |
 | `Contains[T]()` / `Filter[T]()` / `Map[T,U]()` / `Unique[T]()` | Generic slice operations |
 | `Chunk[T]()` / `Partition[T]()` / `GroupBy[T,K]()` / `IndexBy[T,K]()` | Slice partitioning and indexing |

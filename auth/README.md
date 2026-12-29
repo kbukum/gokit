@@ -147,7 +147,7 @@ auth:
 ### `auth` (top-level)
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `TokenValidator[T]` | Interface — `ValidateToken(ctx, token) (T, error)` |
 | `TokenValidatorFunc[T]` | Adapter for typed context-aware functions |
 | `TokenGenerator[T]` | Interface — `GenerateToken(ctx, claims) (string, error)` |
@@ -163,7 +163,7 @@ auth:
 ### `auth/jwt`
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `Service[T]` | Issues and verifies one token profile; implements `TokenValidator[T]` and `TokenGenerator[T]` |
 | `NewService(cfg, keys, clock, newClaims)` | Validates the profile and key set; the clock is required |
 | `Config` | Token profile: method (`RS256`/`ES256`/`EdDSA`, `HS256` explicit-only), issuer, audience, single audience, `typ`, max lifetime, leeway |
@@ -174,7 +174,7 @@ auth:
 ### `auth/password`
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `Hasher` | Interface — `Hash(password)`, `Verify(password, hash)` |
 | `NewHasher(cfg)` | Factory from config (Argon2id default, bcrypt fallback) |
 | `GenerateToken(length)` | Cryptographically secure random token |
@@ -183,7 +183,7 @@ auth:
 ### `auth/authctx`
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `Set[T](ctx, claims)` | Store claims under an independent key for each type |
 | `Get[T](ctx)` | Type-safe claims retrieval |
 | `GetOrError[T](ctx)` | Error-based retrieval |
@@ -193,7 +193,7 @@ auth:
 Keeps long-lived work, such as a stream opened with a credential, alive only while an authority keeps confirming it. Use it when a check at admission is not enough because the credential can be revoked mid-stream.
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `New[K](Config[K])` | Start a lease set with a batch `Checker`, lease duration, renewal interval, capacity limit and error reporter; `Clock` is optional |
 | `Set.Acquire(owner, key, grant)` | Start a lease after the admitting check; returns the lease lifetime, a release function and a typed error (capacity, closed or expired) |
 | `Set.Revoke(match)` | End every lease whose key matches and report how many ended; a nil `match` is refused |
@@ -204,7 +204,7 @@ Keeps long-lived work, such as a stream opened with a credential, alive only whi
 ### `auth/oidc`
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `Provider` | Interface — `AuthURL`, `Exchange`, `UserInfo` |
 | `Verifier` | OIDC token verification with JWKS caching |
 | `NewVerifier(ctx, issuer, cfg)` | Create verifier with auto-discovery |

@@ -39,7 +39,7 @@ func main() {
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Open()` / `Discover()` | Open a repository at, or by discovering upward from, a path |
 | `Clone()` / `Init()` / `InitBare()` | Create repositories |
 | `Repo` | Composed repository handle over the embedded + CLI backends |

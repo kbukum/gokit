@@ -7,7 +7,7 @@ Rules: [Documentation and consumer experience](../../../engineering.md#documenta
 ## Look for
 
 | Check | Severity |
-|---|---|
+| --- | --- |
 | Exported identifier without a doc comment starting with its name | should-fix |
 | Godoc, package README, or example describing old behavior | should-fix |
 | Behavior change without a CHANGELOG `[Unreleased]` entry | should-fix |

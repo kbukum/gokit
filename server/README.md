@@ -54,7 +54,7 @@ defer comp.Stop(ctx)
 ## Key Types & Functions
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `Server` | Wraps Gin engine + `http.ServeMux` with h2c |
 | `Config` | Host, Port, timeouts, max body bytes, h2c toggle, CORS, Docs |
 | `DocsConfig` | Controls API documentation serving (`docs.enabled`) |
@@ -88,6 +88,7 @@ if srv.Config().Docs.Enabled {
 ```
 
 **Config** (`config.yml`):
+
 ```yaml
 server:   # or http:
   docs:
@@ -97,7 +98,7 @@ server:   # or http:
 **`APIDoc` options:**
 
 | Field | Description | Default |
-|---|---|---|
+| --- | --- | --- |
 | `Title` | Browser tab title | `"API Reference"` |
 | `SpecPath` | Route for raw spec | *(required)* |
 | `Spec` | Embedded spec bytes (JSON or YAML) | *(required)* |
@@ -123,7 +124,7 @@ server.MountDocs(engine, log,
 ### `server/middleware`
 
 | Function | Description |
-|---|---|
+| --- | --- |
 | `HTTPAuth[T](authenticator, setClaims, ...HTTPAuthOption)` | Authenticate the original HTTP request and propagate its typed identity before HTTP, Connect, or SSE dispatch |
 | `WithAuthErrorWriter(writer)` | Inject protocol-aware rejection encoding; the default is safe RFC 9457 problem+json |
 | `WriteProblemDetails(w, r, err)` | Write a normalized RFC 9457 problem+json response with `Cache-Control: no-store` and `Retry-After` for retryable failures that carry a positive retry delay; the default `HTTPAuth` writer |
@@ -171,7 +172,7 @@ The Gin bearer middleware uses a context-aware `TokenValidator[T]` and accepts e
 ### `server/endpoint`
 
 | Function | Description |
-|---|---|
+| --- | --- |
 | `Health(name, checker)` | `/healthz` endpoint |
 | `Info(name)` | `/info` build version endpoint |
 

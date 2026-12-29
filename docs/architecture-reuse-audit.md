@@ -7,7 +7,7 @@ This audit records reusable infrastructure and pattern decisions that every `gok
 ## Messaging findings
 
 | Finding | Evidence | Owner | Layer | Reuse mode | Decision |
-|---------|----------|-------|-------|------------|----------|
+| --------- | ---------- | ------- | ------- | ------------ | ---------- |
 | Messaging backend registry is explicit | `messaging.Registry`, `NewRegistry`, and adapter `Register(registry)` functions select backends from broker-neutral config | `messaging` | L6 | Follow/Inject | **Enhance complete** — registries are application-owned, injected, config-driven, and core remains driver-agnostic. |
 | Producer JSON API exposes an opaque payload seam | `Producer.PublishJSON(ctx, topic, key string, value any)` | `messaging` plus codec owner | L6 | Consume | **Leave** — keep the opaque JSON value documented and prefer typed event publishers at application boundaries. |
 | Retry middleware consumes canonical resilience | `messaging/middleware/retry.go` uses `resilience.RetryFunc` | `resilience` | L3 | Consume | **Leave** — keep retry/backoff ownership in `resilience` and use this as the cross-kit reference. |
@@ -26,7 +26,7 @@ This audit records reusable infrastructure and pattern decisions that every `gok
 ## AI/ML and agent findings
 
 | Finding | Evidence | Owner | Layer | Reuse mode | Decision |
-|---------|----------|-------|-------|------------|----------|
+| --------- | ---------- | ------- | ------- | ------------ | ---------- |
 | MCP exposes protocol-shaped surfaces | `mcp` wraps kit tools, remote MCP tools, prompts, resources/templates, roots, sampling, elicitation, cancellation, progress, logging, stdio, and Streamable HTTP | `mcp` | L7 | Follow | **Align complete** — keep protocol surfaces in `mcp` without leaking SDK types as the only API. |
 | MCP server construction applies explicit safety policy | Server calls pass through allow-list, authz, audit logging, payload/result limits, structured output validation, Origin validation, local bind defaults, and HTTP auth for exposed endpoints | `mcp`, `authz`, `security`, `observability` | L7/L6/L3 | Consume/Inject | **Enhance complete** — keep safety policy injected and fail-closed. |
 | Tool middleware composes reusable policy concerns | `tool` owns tool-domain composition while retry/timeout/metrics/logging/validation/security policy comes from canonical owners | `resilience`, `observability`, `validation`, `schema`, `authz`, `security`, `tool` | L3/L1/L6/L7 | Consume | **Align complete** — keep tool-domain composition local and reusable policy in canonical owners. |

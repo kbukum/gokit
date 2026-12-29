@@ -217,7 +217,7 @@ One process owns signals: `Run` and `RunTask` handle SIGINT and SIGTERM. To host
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `App[C]` | Generic application container with lifecycle management |
 | `NewApp[C]()` | Create app from typed config (must satisfy `Config` interface) |
 | `Run()` | Start long-running service with signal handling |

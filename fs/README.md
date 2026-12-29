@@ -33,7 +33,7 @@ Replacement is atomic on Unix. On Windows, `WriteAtomicReplace` removes the dest
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `SafeJoin(root, rel)` | Join a user-provided relative path, rejecting escapes |
 | `ValidateRelativePath()` / `NormalizeRelativePath()` | Validate / normalize relative paths |
 | `ConfinePath()` / `ConfineExistingPath()` | Reject symlink escapes for untrusted paths |

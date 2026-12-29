@@ -10,7 +10,7 @@ A terminal-UX toolkit for gokit command-line programs. It owns the command tree,
 ## Packages
 
 | Package | What it owns |
-|---|---|
+| --- | --- |
 | [`command`](command) | `Program` and `Command`: subcommands, global flags, help with examples, typo suggestions, shell completions and usage exit codes |
 | [`cienv`](cienv) | `Detect` reads the CI provider, repository, commit, branch and pipeline as labels |
 | [`theme`](theme) | Semantic color `Palette` and status `Glyphs`, honoring `NO_COLOR`, TTY, and UTF-8 capability |

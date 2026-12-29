@@ -40,7 +40,7 @@ Reviews are read-only unless fixes are authorized. Preserve user edits and the i
 Apply in this order. A blocker in placement and ownership stops acceptance. Load only the lens files whose trigger matches; for prose-only changes use docs and gates only.
 
 | Order | Lens | Trigger |
-|---|---|---|
+| --- | --- | --- |
 | 1 | [Placement and ownership](references/placement-ownership.md) | New or moved code, imports, `go.mod`, shared helpers |
 | 2 | [Runtime and security](references/runtime-security.md) | Errors, goroutines, registries, remote calls, input, auth, crypto, AI |
 | 3 | [Public API and stability](references/public-api.md) | Exported identifiers, signatures, options, breaking changes |
@@ -54,7 +54,7 @@ gokit has no UI, so there is no UI lens.
 ## Severity
 
 | Severity | Meaning | Gates acceptance |
-|---|---|---|
+| --- | --- | --- |
 | **blocker** | Broken behavior or contract, a security hole, or a hard-rule violation (misplaced code, forked owner, runtime panic, leaked goroutine, untested behavior) | Yes |
 | **should-fix** | A real maintainability, docs, or test defect with clear evidence | Fix in this change unless the user defers it |
 | **nit** | Optional style | Never |
@@ -63,7 +63,7 @@ gokit has no UI, so there is no UI lens.
 
 One line per finding:
 
-```
+```text
 <severity> | <file:line> | <lens> | <defect and impact> | <Redesign|Align|Enhance|Drop>: <fix>
 ```
 

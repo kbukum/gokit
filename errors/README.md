@@ -51,7 +51,7 @@ This module does not require external configuration. It uses a predefined set of
 ### Major Types
 
 | Field | Type | Description |
-|-------|------|-------------|
+| ------- | ------ | ------------- |
 | `AppError` | `struct` | The core error type implementing the `error` interface. |
 | `ErrorCode` | `string` | A machine-readable string representing the error category. |
 | `ProblemDetail` | `struct` | RFC 9457 Problem Details response type for JSON serialization. |
@@ -71,7 +71,7 @@ This module does not require external configuration. It uses a predefined set of
 The `ErrorCode` type defines all machine-readable error categories:
 
 | Code | HTTP Status | Retryable |
-|------|-------------|-----------|
+| ------ | ------------- | ----------- |
 | `NOT_FOUND` | 404 | No |
 | `ALREADY_EXISTS` | 409 | No |
 | `CONFLICT` | 409 | No |

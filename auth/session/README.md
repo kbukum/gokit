@@ -22,7 +22,7 @@ A gateway implements `session.Backend` over its own client and injects it into `
 ## HTTP contract
 
 | Method and route | Request | Success |
-|---|---|---|
+| --- | --- | --- |
 | `POST /auth/login` | Exact configured `Origin`; `Content-Type: application/json`; username/password JSON, at most 4 KiB | 200 session response plus session cookie |
 | `GET /auth/session` | Session cookie | 200 session response; **never Set-Cookie** |
 | `POST /auth/logout` | Exact configured `Origin`; session cookie and `X-CSRF-Token` | 204 after committed family revocation; deletion cookie |
@@ -74,7 +74,7 @@ Cookie-less logins establish independent families. Clients must serialize login/
 The identity owner must serialize issuance with password revisions: subject revocation does not fence cookie-less logins verified against an old password. For an application transaction, use `database.RevokeSubjectTx`, then call `Manager.RevokeSubject` or `Manager.Nudge` after commit to end local streams.
 
 | Operation | Total budget, including admission-gate waits |
-|---|---|
+| --- | --- |
 | Lookup/status/stream acquisition | 500 ms (`LookupBudget`) |
 | Create/rotate/logout | 2 s (`MutationBudget`) |
 | Login | 5 s (`LoginBudget`) |

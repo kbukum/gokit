@@ -68,7 +68,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	
+
 	// Use like any component
 	components := component.NewRegistry()
 	_ = components.Register(discServer)
@@ -78,6 +78,7 @@ func main() {
 ```
 
 **Modules involved**:
+
 - `github.com/kbukum/gokit/server` — Server, DiscoveryServerComponent
 - `github.com/kbukum/gokit/discovery` — Registry interface
 - `github.com/kbukum/gokit/component` — Component lifecycle
@@ -141,10 +142,10 @@ func main() {
 
 	// Create base handler
 	baseHandler := messaging.MessageHandler(processOrder)
-	
+
 	// Wrap with middleware
 	resilientHandler := setupHandler(baseHandler, log)
-	
+
 	// Create consumer with wrapped handler
 	consumer, _ := kafkaconsumer.NewConsumer(
 		messaging.Config{
@@ -156,13 +157,14 @@ func main() {
 		"orders.created",
 		log,
 	)
-	
+
 	go consumer.Consume(context.Background(), resilientHandler)
 	defer consumer.Close()
 }
 ```
 
 **Modules involved**:
+
 - `github.com/kbukum/gokit/messaging` — MessageHandler, Message types
 - `github.com/kbukum/gokit/messaging/middleware` — StackBuilder, RetryMiddlewareConfig, etc.
 - `github.com/kbukum/gokit/messaging/kafka` — Kafka consumer
@@ -187,7 +189,7 @@ import (
 	gkgrpc "github.com/kbukum/gokit/grpc"
 	"github.com/kbukum/gokit/grpc/client"
 	"github.com/kbukum/gokit/logging"
-	
+
 	analysispb "github.com/myorg/analysis/api"
 )
 
@@ -201,7 +203,7 @@ func setupAnalysisClient(
 		gkgrpc.Config{},
 		log,
 	)
-	
+
 	// Wrap in a lazy client for first-use initialization
 	lazyClient := client.NewLazyClient(
 		"analysis-service",
@@ -209,7 +211,7 @@ func setupAnalysisClient(
 		analysispb.NewAnalysisServiceClient,
 		log,
 	)
-	
+
 	return lazyClient
 }
 
@@ -220,13 +222,13 @@ func main() {
 
 	// Setup lazy gRPC client
 	analysisClient := setupAnalysisClient(discoveryClient, log)
-	
+
 	// First call triggers discovery and connection
 	client, err := analysisClient.GetClient()
 	if err != nil {
 		panic(err)
 	}
-	
+
 	// Use the client
 	resp, err := client.Analyze(context.Background(), &analysispb.AnalyzeRequest{
 		Data: "hello world",
@@ -238,6 +240,7 @@ func main() {
 ```
 
 **Modules involved**:
+
 - `github.com/kbukum/gokit/grpc/client` — DiscoveryConnectionFactory, LazyClient
 - `github.com/kbukum/gokit/discovery` — Client, Query, StrategyRoundRobin
 - `google.golang.org/grpc` — ClientConn, gRPC types
@@ -291,10 +294,10 @@ func main() {
 		panic(err)
 	}
 	defer producer.Close()
-	
+
 	// Create event publisher
 	eventPub := publishOrderEvents(producer, log)
-	
+
 	// Publish a domain event (no manual envelope needed)
 	ctx := context.Background()
 	err = eventPub.Publish(ctx, "orders.created", "order.created.v1", OrderCreatedEvent{
@@ -305,7 +308,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	
+
 	// Publish with partition key for ordering
 	err = eventPub.PublishKeyed(ctx, "orders.created", "order.created.v1", OrderCreatedEvent{
 		OrderID:    "order-124",
@@ -319,6 +322,7 @@ func main() {
 ```
 
 **Modules involved**:
+
 - `github.com/kbukum/gokit/messaging` — EventPublisher, Producer, Event types
 - `github.com/kbukum/gokit/messaging/kafka` — Kafka producer implementation
 
@@ -338,7 +342,7 @@ package main
 import (
 	"context"
 	"time"
-	
+
 	"github.com/kbukum/gokit/component"
 	"github.com/kbukum/gokit/logging"
 	"github.com/kbukum/gokit/resilience"
@@ -359,7 +363,7 @@ func (h *HealthCheckService) checkCacheHealth(ctx context.Context) error {
 		h.degradation.UpdateService("cache", resilience.Degraded, err)
 		return err
 	}
-	
+
 	// Cache is healthy
 	h.degradation.UpdateService("cache", resilience.Healthy)
 	return nil
@@ -381,36 +385,37 @@ func setupHealthChecker(log *logging.Logger) *worker.TickerWorker {
 		degradation: degradation,
 		log:         log,
 	}
-	
+
 	// Create a periodic health check that runs every 30 seconds
 	ticker := worker.NewTickerWorker(
 		"cache-health-check",
 		30*time.Second,
 		healthChecker.checkCacheHealth,
 	)
-	
+
 	return ticker
 }
 
 func main() {
 	ctx := context.Background()
 	log := logging.NewDefault("health-checker")
-	
+
 	// Setup health checker
 	healthTicker := setupHealthChecker(log)
-	
+
 	// Register and start
 	components := component.NewRegistry()
 	_ = components.Register(healthTicker)
 	_ = components.StartAll(ctx)
 	defer components.StopAll(ctx)
-	
+
 	// Worker runs in background, checking cache health every 30s
 	select {}
 }
 ```
 
 **Modules involved**:
+
 - `github.com/kbukum/gokit/worker` — TickerWorker, TickerFunc
 - `github.com/kbukum/gokit/resilience` — DegradationManager, ServiceHealth
 - `github.com/kbukum/gokit/component` — Component lifecycle (optional, but shown here)
@@ -434,11 +439,11 @@ All five patterns work together in a complete microservice:
 func main() {
 	ctx := context.Background()
 	log := logging.NewDefault("my-service")
-	
+
 	// Setup discovery provider (Consul) — serves as both Registry and Discovery
 	consulProvider, _ := consul.NewProvider(discovery.Config{}, nil, log)
 	discoveryClient := discovery.NewClient(consulProvider, discovery.ClientConfig{}, log)
-	
+
 	// 1. HTTP server with discovery
 	httpServer := server.NewComponent(server.New(&server.Config{Port: 8080}, log))
 	discServer, _ := server.NewDiscoveryServerComponent(
@@ -449,7 +454,7 @@ func main() {
 	)
 	components := component.NewRegistry()
 	_ = components.Register(discServer)
-	
+
 	// 2. Kafka message handler with middleware stack
 	kafkaProducer, _ := kafkaproducer.NewProducer(
 		messaging.Config{Adapter: "kafka", Name: "my-service-producer", Topics: []string{"orders.created"}},
@@ -472,17 +477,17 @@ func main() {
 	kafkaComponent.SetProducer(kafkaProducer)
 	kafkaComponent.AddConsumer(messaging.AsRunner(consumer, resHandler))
 	_ = components.Register(kafkaComponent)
-	
+
 	// 3. Event publisher for publishing domain events
 	eventPub := messaging.NewEventPublisher(kafkaProducer, "my-service")
-	
+
 	// 4. gRPC client for calling downstream services
 	analysisLazyClient := setupAnalysisClient(discoveryClient, log)
-	
+
 	// 5. Health checks with degradation tracking
 	healthTicker := setupHealthChecker(log)
 	_ = components.Register(healthTicker)
-	
+
 	// Start all components
 	_ = components.StartAll(ctx)
 	defer components.StopAll(ctx)
@@ -490,6 +495,7 @@ func main() {
 ```
 
 This architecture provides:
+
 - ✅ **Discoverability** — other services find and call you
 - ✅ **Resilience** — retries, circuit breakers, dedup for message processing
 - ✅ **Observability** — metrics and tracing through middleware

@@ -1,0 +1,42 @@
+name: Mutation
+
+# Mutation testing for security-relevant code. Scheduled and on demand; reports
+# surviving mutants for follow-up and never blocks a merge.
+on:
+  schedule:
+    - cron: '41 4 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    name: Mutation (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [security, encryption, fs, auth, authz]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: setup-go
+        uses: ./.github/actions/setup-go
+        with:
+          cache-name: mutation-${{ matrix.target }}
+
+      - name: Mutation-test ${{ matrix.target }}
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          make mutation M="$TARGET" | tee "$RUNNER_TEMP/mutation.txt"
+          { echo '```text'; grep -E 'LIVED|NOT COVERED|Killed:|efficacy|coverage' "$RUNNER_TEMP/mutation.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

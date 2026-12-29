@@ -73,7 +73,7 @@ func main() {
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Retry[T]()` / `RetryFunc()` / `RetryWithBackoff[T]()` | Generic retry with exponential backoff |
 | `CircuitBreaker` | Circuit breaker with closed/open/half-open states |
 | `RateLimiter` | Token bucket rate limiter |

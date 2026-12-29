@@ -137,7 +137,7 @@ Register both adapters and let configuration pick the backend name — `sqlite` 
 ## Drivers
 
 | Name | Adapter module | GORM driver | golang-migrate driver | Typical use |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `sqlite` | `database/sqlite` | `gorm.io/driver/sqlite` | `sqlite.MigrateDriver()` | local / tests |
 | `postgres` | `database/postgres` | `gorm.io/driver/postgres` | `postgres.MigrateDriver()` | cloud |
 
@@ -166,7 +166,7 @@ A cursor is an untrusted position, not an authorization credential. Apply access
 GORM tags must allow scope creation and mutable-field updates. `BindScope` rejects empty or invalid scopes before SQL.
 
 | Operation | Scope behavior |
-|---|---|
+| --- | --- |
 | `Create` | Stamp a copy; reject conflicting scope |
 | `Get`, `List`, `Update`, `Delete` | Filter every scope column; inaccessible and missing rows share NotFound |
 | `Update` | Write configured fields including zero values; reject identity/scope changes; never upsert |

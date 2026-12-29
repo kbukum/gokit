@@ -50,7 +50,7 @@ func main() {
 ### Types
 
 | Type | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Command` | Subprocess configuration: binary, args, dir, env, stdin, grace period |
 | `Result` | Execution output: stdout, stderr, exit code, duration |
 | `Config` | Adapter-level defaults for name, grace period, and timeout |

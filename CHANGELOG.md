@@ -5,6 +5,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ## [Unreleased]
 
 ### Added
+
 - **modelhub**: new module that reads model metadata without downloading weights. `oci` resolves registry model artifacts (sha256-verified manifests with bounded annotations, CNCF ModelPack and Docker model configs, weight and vision projector sizes, bounded tags, blob byte ranges) and reads a tag's digest by HEAD, which does not count as a pull, with cached anonymous bearer tokens learned from the registry or a repository challenge; `dockerhub` lists a namespace's repositories with pull and star counts and each repository's tags with digests and download sizes from the Docker Hub API; `huggingface` searches the Hub, skipping and counting malformed items, and reads model details, file sizes, licenses and gating, and file byte ranges; `gguf` parses a GGUF header under strict, fuzzed limits (context length, layers, attention numbers including the sliding window, multi-token prediction layers that mark a draft-only file, license, quantization) and never executes its content; `memory` estimates weights plus key-value cache from header numbers, sizing sliding-window layers as llama.cpp does and refusing an implausible layer count before sizing anything by it. Clients require an injected `httpclient.Adapter` with an endpoint policy, take an injected clock, bound every body while streaming it, retry only reads, and fail with typed `AppError`s.
 - **workload/lmstudio**: `Downloader` starts a download (`POST /api/v1/models/download`, never retried), reads job status with bounded retries, and follows progress on an injected clock. It does not implement `workload.ModelPuller`: LM Studio has no API to cancel a download, so stopping the follow leaves the download running. `Config` accepts an injected `HTTP` adapter, `Clock` and `PollInterval`.
 - **httpclient**: `Config.EndpointRedirects` follows up to that many redirects of GET and HEAD requests under an endpoint policy; each hop is checked against the policy; headers are kept while every hop stays on the request's exact origin, and from the first hop that leaves it only `Accept`, `Range` and `User-Agent` are carried. Redirects stay refused by default. A `DoStream` status error now carries the response headers in `Error.Header`, so callers can honor `Retry-After` and auth challenges.
@@ -29,6 +30,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - **httpclient**: `Config.MaxConnsPerHost` caps connections per host, separate from the endpoint policy. The README lists every call budget.
 - **tooling**: `make consumer-check CONSUMER=<dir>` builds and vets a consumer module against this checkout.
 - **tooling**: `make fuzz`, `make fuzz-plan`, `make vuln`, `make licenses`, `make tidy-check` and `make actionlint` run the same checks as CI.
+- **tooling**: `make tools` installs the pinned repository tools into `.tools/`, and `make hooks` installs Git hooks that lint and scan staged changes and test affected modules before a push. `make quality` checks Markdown (lint plus offline links and anchors), workflows (actionlint and zizmor), secrets across history, the agent guard hook, the CI scripts and the tool dependencies; CI runs it on every change in the `Repository checks` job, which `CI Status` requires. `make mutation` mutation-tests security-relevant code, on a weekly schedule in CI.
 - **connect**: `HeaderInterceptor` sets a fixed header, such as a service key, on every unary and streaming client call and replaces a caller's value.
 - **resilience**: `ConcurrencyLimit` bounds concurrent work overall and per key without waiting; a slot is taken first and bound to its key once known, such as after authentication.
 - **observability**: `ObserveGauges` registers observable gauges built with `Int64Gauge` and `Float64Gauge` under one callback, so values that belong together come from one snapshot.
@@ -75,6 +77,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - **util**: shared typed-nil dependency validation.
 
 ### Changed
+
 - **bench/metric**: the LLM judge is redesigned. `NewJudge` takes a versioned `Rubric` and judges one output (`Score`) or two in both orders (`Compare`, a tie when the orders disagree), reference-free unless the rubric uses the expected answer, with text and media input. A reply that breaks the strict schema is a `no_verdict`, not an error or a score. `LLMJudge` now wraps a `Judge`, averages judged samples and counts `no_verdict`. `JudgePrompt`, `ParseJudgePrompt`, `DefaultJudgePrompt` and `JudgeVerdict` are removed.
 - **ci**: every job runs the same `make` targets as local development through a pinned Toven. Coverage is measured per module in parallel under `-race` and blocks below each module's floor; test-support modules are measured only, and modules still below the floor are held at today's level. Fuzz targets run as balanced parallel shards, only for affected modules on pull requests, with a nightly longer run; integration runs only the modules that have integration tests; Go caches and each fuzz shard's corpus are saved from `main` only. Every job has a time limit, a fuzz time must be positive and fit a shard's budget, and a failed change-scope check fails the gate instead of skipping the Go jobs.
 - **tooling**: `make test-integration` runs through Toven and builds the auth test host first; it fails when the integration module list cannot be found.
@@ -101,6 +104,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - **sse/testutil**: reusable test and benchmark helpers with failure-path coverage.
 
 ### Breaking Changes
+
 - **ai**: `Model` is a descriptor with family, variant, digest, task, input and output modalities, and parameters. `Capabilities` fields are tri-state `Fact`s and `Known` values that record their `Source`; the zero value is unknown and never supported. `MaxInputTokens` and the `ReasoningTokens` flag are replaced by `ContextLength`, `Reasoning` and `Capabilities.InputBudget`, which `agent` uses for compaction.
 - **workload**: `ModelInfo.Model` describes each listed model. **workload/dmr** fills it, reads human-readable sizes, accepts an `EndpointPolicy`, and `Error` no longer carries a response body.
 - **messaging**: `NewManagedConsumer` validates its config and returns an error. It restarts only when `Restart` allows, bounds each message with `HandleTimeout`, reports outcomes to a `ConsumerObserver`, and keeps consuming after the Start context ends until Stop. Health is degraded while restarting or not receiving.
@@ -148,6 +152,7 @@ Defaults and rules that change what an existing app sees without a compile error
 - **connect/client**: `Interceptors` takes options only. A zero timeout is an error; leave the option out for no timeout.
 
 ### Removed
+
 - **tooling**: `scripts/affected-domains.sh`; Toven selects affected modules.
 - **tooling**: `domains.toml` and `scripts/check-domain.sh`; Toven groups replace them.
 - **server/middleware**: `GinRequestLogger`; `RequestLogger` already logs every route at the server level.
@@ -156,11 +161,14 @@ Defaults and rules that change what an existing app sees without a compile error
 - **database**: untimed `Ping`; use context-aware `PingContext`.
 
 ### Security
+
+- **ci**: workflows grant write permissions only to the jobs that need them and persist no checkout credentials, the release `set_version` input is validated instead of being spliced into a script, and the cosign installer pin now matches its release tag.
 - **toolchain**: Go 1.27.5 and `golang.org/x/net` v0.64.0 resolve GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 (`net/http`, `mime/multipart`, `httputil.ReverseProxy` and IDNA). Every module now requires Go 1.27.5.
 - **dependencies**: `golang.org/x/net` v0.62.0 resolves GO-2026-6860 and GO-2026-6866 (`html` parsing and rendering).
 - **dependencies**: `github.com/klauspost/compress` v1.20.2 resolves GO-2026-6865 (panic on two-block frames).
 
 ### Fixed
+
 - **llm**: unchanged metadata repeated on streamed chunks no longer consumes the output budget. New metadata and output remain bounded.
 - **media**: SRT and WebVTT parsing rejects cue timestamps with minutes or seconds above 59, so a parsed track always serializes to timestamps that parse again.
 - **messaging/nats/jetstream**: stopping `Consume` no longer strands messages from its current fetch until `AckWait`. It finishes the fetch (at most `FetchWait`) and naks every unhandled message, so other consumers get them promptly.
@@ -172,6 +180,7 @@ Defaults and rules that change what an existing app sees without a compile error
 - **database/migration**: a canceled migration no longer lets `database/sql` close the pinned connection from its own goroutine while the session still unlocks it, which could panic with a nil connection. PostgreSQL schema grants use `Session.Transaction` for the same reason.
 - **fs**: harden ZIP and tar extraction path validation.
 - **logging**: replace duplicate scoped attributes and preserve valid trace identifiers during masking.
+- **workload**: `ParseMemory` and `ParseCPU` reject values that overflow `int64`, and `ParseCPU` rejects negative, `NaN` and infinite values instead of returning a wrong number.
 - **bootstrap**: prevent readiness races during shutdown and preserve cancellation during startup and operator tasks.
 - **bootstrap**: protect reserved routes from fallback handling and isolate admin tests from ambient proxies.
 - **server**: close idle pre-request connections during drain and return safe errors when response encoding fails.
@@ -182,6 +191,7 @@ Defaults and rules that change what an existing app sees without a compile error
 ## [0.3.0-alpha.1] - 2026-08-25
 
 ### Added
+
 - **discovery**: shared load-balancing strategies, tracked connection load, and lifecycle-owned service registration.
 - **grpc**: lossless application-error mapping and an in-memory client/server test harness.
 - **sse**: bounded typed events with replay and slow-subscriber isolation.
@@ -191,20 +201,24 @@ Defaults and rules that change what an existing app sees without a compile error
 - **security / util**: canonical authentication schemes and constant-time comparison.
 
 ### Changed
+
 - **component**: default startup budgets bound components without caller deadlines.
 - **mcp**: SDK 1.7.0 and hardened interactive tools support multi-round-trip protocol requests; standalone requests remain limited to older clients.
 
 ### Security
+
 - **toolchain**: Go 1.26.6 resolves standard-library vulnerability findings.
 - **dependencies**: approved CC0-1.0 licensing for BLAKE3.
 
 ### Fixed
+
 - **workload/docker**: deterministic cancellation while waiting for containers.
 - **release**: propagate publish failures, verify a clean worktree, and use pinned Go and Toven versions.
 
 ## [0.2.0-alpha.1] - 2026-07-19
 
 ### Added
+
 - **dataset**: generic streaming collection with bounded workers, validation, resumable manifests, and record and blob sources.
 - **mcp**: prompts, resources, subscriptions, sampling, elicitation, progress, and audit support.
 - **mcp**: protected Streamable HTTP with origin validation and optional bearer authentication.
@@ -218,6 +232,7 @@ Defaults and rules that change what an existing app sees without a compile error
 - **docs**: project documentation index and sibling-project references.
 
 ### Breaking Changes
+
 - **ai / llm / tool**: raw JSON and typed structured results replace untyped payload maps.
 - **tool**: validate input before side effects and require approval for destructive operations.
 - **mcp**: typed, hardened server APIs support stdio and Streamable HTTP; standalone SSE is removed.
@@ -228,10 +243,12 @@ Defaults and rules that change what an existing app sees without a compile error
 - **di / auth/authctx / server/middleware / agent**: remove runtime panic-oriented convenience APIs.
 
 ### Internal
+
 - **registries**: first-party implementations share the lightweight named-registry owner.
 - **security**: document the time-limited, unreachable OpenPGP advisory exception and remove stale Docker suppressions.
 
 ### Security
+
 - **coverage**: enforce security-module, patch, and no-regression gates.
 - **fuzzing**: discover and exercise fuzz targets across modules.
 - **ci**: add Go compatibility, PR-title, and dependency-license checks with pinned actions and least-privilege jobs.
@@ -242,6 +259,7 @@ Defaults and rules that change what an existing app sees without a compile error
 > Historical development baseline. Its tags were removed before the prerelease line began.
 
 ### Added
+
 - **workload / llm**: explicit factory and dialect registries.
 - **bootstrap**: injectable startup-summary output.
 - **messaging**: broker-independent interfaces, managed consumption, routing, batching, metrics, and error classification.
@@ -254,6 +272,7 @@ Defaults and rules that change what an existing app sees without a compile error
 - **tests / docs**: broader examples, package documentation, lifecycle tests, and allocation-aware benchmarks.
 
 ### Breaking Changes
+
 - **workload / llm / storage / discovery**: explicit injected registries replace global registration and import-time setup.
 - **di**: generic resolution replaces untyped runtime convenience methods.
 - **config**: structured warning attributes replace formatted warnings and returned warning lists.
@@ -263,6 +282,7 @@ Defaults and rules that change what an existing app sees without a compile error
 - **messaging**: broker-independent interfaces replace the Kafka-only module; Kafka adapters move under `messaging/kafka`.
 
 ### Security
+
 - **ci**: per-module vulnerability scans, multi-OS tests, race/shuffle checks, fuzz smoke tests, and Go-version consistency.
 - **lint**: stronger error, concurrency, SQL cleanup, and shadowing checks.
 - **gosec**: replace the global TLS-verification exclusion with documented, site-specific exceptions.
@@ -270,6 +290,7 @@ Defaults and rules that change what an existing app sees without a compile error
 ## [0.1.5] - 2026-03-01
 
 ### Added
+
 - **llm**: configurable dialect-based completion and streaming adapters with structured-output helpers.
 - **provider**: a shared interface for request-response and streaming providers.
 - **httpclient**: streaming multipart uploads and REST provider integration.
@@ -279,6 +300,7 @@ Defaults and rules that change what an existing app sees without a compile error
 ## [0.1.4] - 2026-03-01
 
 ### Added
+
 - **github / docs**: review ownership, issue and PR templates, conduct and security policies, and adapter guides.
 - **kafka**: provider adapters, error translation, message conversion, and test doubles.
 - **process**: subprocess lifecycle with timeouts and graceful termination.
@@ -288,35 +310,42 @@ Defaults and rules that change what an existing app sees without a compile error
 - **tests**: broader security, logging, tracing, process, resilience, SSE, versioning, Kafka, and HTTP coverage.
 
 ### Changed
+
 - **httpclient**: align adapter composition and request handling with provider contracts.
 - **redis / storage / kafka**: consistent component naming.
 - **docs**: clearer contribution, fixture, and pipeline guidance.
 
 ### Fixed
+
 - **discovery**: align its Go version with the workspace.
 
 ## [0.1.2] - 2026-02-24
 
 ### Added
+
 - **provider**: typed state storage, TTL-backed memory state, and stateful execution.
 - **provider**: composable logging, metrics, and tracing middleware.
 - **redis**: typed provider state and JSON helpers.
 - **pipeline**: throttling, batching, debouncing, and time-window operators.
 
 ### Removed
+
 - **redis/testutil**: the incompatible raw-client test helper.
 
 ### Changed
+
 - **ci**: dynamic module discovery, parallel checks, and tidy verification.
 
 ## [0.1.1] - 2026-02-23
 
 ### Changed
+
 - **dependencies**: update inter-module versions and local replacement directives.
 
 ## [0.1.0] - 2024-05-22
 
 ### Changed
+
 - **errors**: improve documentation and coverage; internal errors are non-retryable by default.
 - **core**: consolidate foundational packages in the root module.
 - **component / config / server**: simplify public type names.

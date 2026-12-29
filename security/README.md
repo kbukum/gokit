@@ -68,7 +68,7 @@ func main() {
 ### TLSConfig
 
 | Field | Type | Description |
-|-------|------|-------------|
+| ------- | ------ | ------------- |
 | `SkipVerify` | `bool` | Disable server certificate verification (not for production) |
 | `CAFile` | `string` | Path to CA certificate PEM file |
 | `CertFile` | `string` | Path to the certificate PEM this side presents: the server certificate, or the client certificate for mTLS |
@@ -79,7 +79,7 @@ func main() {
 ### HeadersConfig
 
 | Field | Type | Description |
-|-------|------|-------------|
+| ------- | ------ | ------------- |
 | `Disabled` | `bool` | Disable response-header injection entirely |
 | `HSTSMaxAge` | `time.Duration` | Strict-Transport-Security max-age |
 | `DisableHSTSIncludeSubdomains` | `bool` | Omit `includeSubDomains` |
@@ -92,7 +92,7 @@ func main() {
 ### Methods
 
 | Method | Description |
-|--------|-------------|
+| -------- | ------------- |
 | `Build() (*tls.Config, error)` | Creates a `*tls.Config`; returns `nil` if no settings are configured |
 | `Validate() error` | Checks that CertFile and KeyFile are both set or both empty |
 | `IsEnabled() bool` | Returns `true` if any TLS setting is configured |

@@ -28,7 +28,7 @@ Derived loggers share sinks and do not release them. `WithComponent`, `WithField
 All sinks receive records through component-level filtering, sampling, masking, and context enrichment.
 
 | Option | Purpose |
-|---|---|
+| --- | --- |
 | `WithHandler` | Add a `slog.Handler` alongside the default sink |
 | `WithBaseSink` | Replace the default sink while retaining middleware |
 | `WithWriter` | Redirect the default sink; ignored with a custom base sink |

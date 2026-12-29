@@ -45,7 +45,7 @@ func main() {
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Provider` | Interface: `Name()` + `IsAvailable()` |
 | `Registry[T]` | Generic provider registry with factory support |
 | `Manager[T]` | Manages provider lifecycle and selection |

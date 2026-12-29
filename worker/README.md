@@ -1,6 +1,6 @@
 # worker
 
-**Push-based task execution with real-time event streaming, worker pools, and supervision**
+Push-based task execution with real-time event streaming, worker pools, and supervision.
 
 `worker` provides a generic `Handler[I, O]` abstraction for executing tasks that emit events during execution — progress updates, partial results, logs — with built-in pooling, dispatch strategies, supervision, middleware, and composition patterns. Designed for use cases where callers need real-time visibility into task execution: file downloaders, CLI subprocess orchestration, parallel data processing, and long-running background jobs.
 
@@ -82,7 +82,7 @@ func main() {
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Handler[I, O]` | Interface: `Handle(ctx, task, emit) error` — unit of work |
 | `HandlerFunc[I, O]` | Adapter to use ordinary functions as Handlers |
 | `Event[O]` | Typed event emitted during execution (progress, partial, log, result, error) |
@@ -300,7 +300,7 @@ go func() {
 ### Push vs Pull
 
 | Aspect | worker (push) | pipeline (pull) |
-|--------|--------------|----------------|
+| -------- | -------------- | ---------------- |
 | Direction | Handler pushes events to caller via `emit()` | Downstream pulls from upstream via `Next()` |
 | Backpressure | Bounded event channels; drops if full | Natural — producer waits for consumer |
 | Use case | Long tasks with progress, subprocess streaming | Data transformation, batch processing |
@@ -310,7 +310,7 @@ Use **worker** when you need real-time visibility into task execution. Use **pip
 
 ### Handler ↔ Provider ↔ Process
 
-```
+```text
 provider.RequestResponse[I, O]
     ↕  FromProvider / AsProvider
 worker.Handler[I, O]

@@ -1,0 +1,13 @@
+// Line length is off: prose is not hard-wrapped. See the engineering standard.
+{
+  "config": {
+    "MD013": false,
+    // Go code blocks are gofmt-indented with tabs.
+    "MD010": { "code_blocks": false },
+    // Changelog releases repeat the same section names.
+    "MD024": { "siblings_only": true }
+  },
+  "gitignore": true,
+  "globs": ["**/*.md"],
+  "ignores": ["**/node_modules/**", ".git/**"]
+}

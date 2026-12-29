@@ -101,7 +101,7 @@ if err != nil {
 `ModelLister.ListModels` returns each model with an `ai.Model` descriptor: family, variant, digest, task, modalities, context length and capabilities. Each field records its source, and a field the runtime does not state stays unknown, never assumed supported.
 
 | Module | Reads | States |
-|---|---|---|
+| --- | --- | --- |
 | `workload/dmr` | `GET /models` | family, variant, digest, context length when configured |
 | `workload/ollama` | `GET /api/tags`, then `POST /api/show` per model | family, variant, digest, context length, task, vision, tools, thinking, audio |
 | `workload/lmstudio` | `GET /api/v1/models` | family, variant, context length, task, vision, tool use, reasoning |
@@ -140,7 +140,7 @@ h, _ := rt.Start(ctx, workload.ModelSpec{Ref: "ai/smollm2"})
 ### `workload`
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `Manager` | Interface — Deploy, Stop, Remove, Restart, Status, Wait, Logs, List, HealthCheck |
 | `ExecProvider` | Optional — `Exec(ctx, id, cmd)` for running commands in workloads |
 | `StatsProvider` | Optional — `Stats(ctx, id)` for CPU/memory/network metrics |
@@ -161,7 +161,7 @@ h, _ := rt.Start(ctx, workload.ModelSpec{Ref: "ai/smollm2"})
 ### `workload/dmr`
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `Register(registry, cfg)` | Install the Docker Model Runner backend under `ProviderDMR` |
 | `NewRuntime(cfg, log)` | Create a DMR runtime directly |
 | `Config` | BaseURL, Timeout, PullTimeout, ResiliencePolicy, EndpointPolicy |
@@ -169,7 +169,7 @@ h, _ := rt.Start(ctx, workload.ModelSpec{Ref: "ai/smollm2"})
 ### `workload/ollama`, `workload/lmstudio`, `workload/openaicompat`
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `New(cfg)` | Create a lister that implements `workload.ModelLister`; Ollama's `Client` also implements `workload.ModelPuller` |
 | `Config` | BaseURL, Timeout, EndpointPolicy, Auth; Ollama adds PullTimeout, MaxDescribed and Concurrency |
 | `Error` | A non-2xx answer, carrying the status only |
@@ -177,14 +177,14 @@ h, _ := rt.Start(ctx, workload.ModelSpec{Ref: "ai/smollm2"})
 ### `workload/docker`
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `NewManager(cfg, labels, log)` | Create Docker manager (implements all optional interfaces) |
 | `Config` | Host, APIVersion, TLS, Network, Registry, Platform |
 
 ### `workload/kubernetes`
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `NewManager(cfg, labels, log)` | Create Kubernetes manager (Pod/Job support) |
 | `Config` | Kubeconfig, Context, Namespace, ServiceAccount, WorkloadType, ImagePullPolicy |
 

@@ -34,7 +34,7 @@ svc, _ := lazy.GetClient()
 ## Key Types & Functions
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `Config` | Host, Port, TLS, keepalive, message size limits, call timeout |
 | `AppErrorToStatus(appErr, service)` | Encode shared google.rpc details; returns `(*status.Status, error)` |
 | `DecodeError(err)` | Return a remote `*rpc.Error` or an explicit decode error |
@@ -44,7 +44,7 @@ svc, _ := lazy.GetClient()
 ### `grpc/client`
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `NewClient(cfg, log)` | Dial and return `*grpc.ClientConn` |
 | `NewDefaultConnectionFactory(cfg, log)` | Factory implementing `ConnectionFactory` |
 | `NewLazyClient[T](name, factory, create, log)` | Generic lazy-init client — `GetClient`, `Close`, `Reset` |
@@ -53,7 +53,7 @@ svc, _ := lazy.GetClient()
 ### `grpc/interceptor`
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `UnaryClientLoggingInterceptor(log)` | Log unary RPC calls |
 | `UnaryClientResilienceInterceptor(policy)` | Apply retry/timeout policy to unary calls |
 | `Idempotent()` | Call option explicitly marking an operation safe to repeat |

@@ -3,15 +3,15 @@ name: Dependabot Auto-Tidy
 # Dependabot bumps a dependency in a single module, but this is a go.work
 # monorepo wired with cross-module `replace` directives: a shared or transitive
 # dependency change leaves sibling modules' go.sum stale, which trips the
-# Preflight "modules are tidy" gate. Dependabot never runs a workspace-wide
+# "Verify modules are tidy" gate. Dependabot never runs a workspace-wide
 # `go mod tidy`, so this workflow does it and pushes the fix back onto the PR.
 #
 # For the follow-up commit to re-trigger the required CI checks, the push must
 # use a token other than the default GITHUB_TOKEN (GitHub suppresses workflow
 # runs for GITHUB_TOKEN pushes to avoid loops). Provide a fine-grained PAT or a
 # GitHub App token as the `DEPENDABOT_TIDY_TOKEN` secret with `contents: write`
-# on this repo. Without it the tidy commit still lands, but Preflight must be
-# re-run manually (or via `@dependabot recreate`).
+# on this repo. Without it the tidy commit still lands, but CI must be re-run
+# manually (or via `@dependabot recreate`).
 
 on:
   pull_request:
@@ -27,7 +27,7 @@ concurrency:
 jobs:
   tidy:
     name: Tidy modules
-    if: github.actor == 'dependabot[bot]'
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: write

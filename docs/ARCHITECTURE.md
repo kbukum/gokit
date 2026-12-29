@@ -7,7 +7,7 @@ Where code goes in gokit. The rules every change follows are in the [engineering
 gokit is a multi-module repository split by dependency weight.
 
 | Kind | Location | Holds |
-|---|---|---|
+| --- | --- | --- |
 | Root-module package | `<name>/` sharing the root `go.mod` | Foundation and cross-cutting packages with no heavy dependencies |
 | Sub-module | `<name>/` with its own `go.mod` | A capability with heavy external dependencies (server, database, messaging, LLM…) |
 | Nested adapter | `<parent>/<backend>/` with its own `go.mod` (`storage/s3`, `cache/redis`) | One opt-in backend and its SDK dependency |
@@ -23,7 +23,7 @@ gokit is a multi-module repository split by dependency weight.
 Imports point down. A package may import its own layer or lower ones, never higher, and never in a cycle.
 
 | Layer | Packages |
-|---|---|
+| --- | --- |
 | L0 | `errors`, `util`, `version` |
 | L1 | `config`, `logging`, `validation`, `encryption`, `schema`, `codec`, `fs` |
 | L2 | `component`, `hook`, `provider`, `di` |

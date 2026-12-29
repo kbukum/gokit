@@ -61,7 +61,7 @@ Resource cleanup is opt-in: only values registered with `RegisterCloseable` or `
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Container` / `NewContainer()` | Type-keyed container |
 | `Register[T]()` | Register a pre-built value (eager) |
 | `RegisterSingleton[T]()` | Register a factory invoked once and cached |

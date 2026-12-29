@@ -7,7 +7,7 @@ Rules: [Testing and proof](../../../engineering.md#testing-and-proof), including
 ## Look for
 
 | Check | Severity |
-|---|---|
+| --- | --- |
 | New or changed behavior with no test in the same change; a fix with no regression test | blocker |
 | Failure paths untested | should-fix |
 | Unit or fake proof claimed for driver, TLS, process, container, or browser behavior that needs real adapter proof | blocker |

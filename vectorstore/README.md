@@ -36,18 +36,18 @@ func main() {
 		panic(err)
 	}
 	ctx := context.Background()
-	
+
 	// Ensure collection exists
 	err = store.EnsureCollection(ctx, "documents", 384)
 	if err != nil {
 		panic(err)
 	}
-	
+
 	// Upsert vectors with metadata
 	payload1 := vectorstore.NewPointPayload().
 		WithField("title", "Document 1").
 		WithField("source", "web")
-	
+
 	err = store.Upsert(ctx, "documents", vectorstore.Point{
 		ID: "doc1",
 		Vector: []float32{
@@ -58,14 +58,14 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	
+
 	// Search for similar vectors
 	query := []float32{0.1, 0.2, 0.3, /* ... */}
 	results, err := store.Search(ctx, "documents", vectorstore.SearchQuery{Vector: query, Limit: 10})
 	if err != nil {
 		panic(err)
 	}
-	
+
 	for _, result := range results {
 		fmt.Printf("ID: %s, Score: %.4f, Title: %v\n",
 			result.ID,
@@ -172,6 +172,7 @@ All conditions are AND-ed together. Only exact matches are supported.
 - Not suitable for production with large datasets
 
 For production use cases, consider:
+
 - Qdrant for vector databases
 - Weaviate for vector search
 - Pinecone for managed vector stores
@@ -199,7 +200,7 @@ for i, embedding := range embeddings {
 	payload := vectorstore.NewPointPayload().
 		WithField("doc_id", docIDs[i]).
 		WithField("chunk_index", i)
-	
+
 	err := store.Upsert(ctx, "rag_docs", vectorstore.Point{
 		ID:      fmt.Sprintf("doc_%d", i),
 		Vector:  embedding,

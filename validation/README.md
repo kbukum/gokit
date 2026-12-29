@@ -44,7 +44,7 @@ func main() {
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Validator` | Fluent validation builder collecting field errors |
 | `errors.Violation` | Field path, semantic reason, and safe message |
 | `New()` | Create a new Validator |

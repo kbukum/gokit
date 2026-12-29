@@ -5,7 +5,7 @@ This document tracks `gokit/mcp` conformance to the [Model Context Protocol](htt
 Transports are locked to `stdio` and `streamable_http`; `sse` is not exposed as a peer transport.
 
 | Capability | Status | Notes |
-|---|---|---|
+| --- | --- | --- |
 | tools/list + tools/call | Present | Registry-backed tool exposure via `gokit/tool` behind a fail-closed hardening chain (allow-list → input-size → schema-validate → authz → registry HITL gate → result-size → output-validate → audit); remote MCP tools wrap as local `tool.Callable`. |
 | prompts/list + prompts/get | Present | Static prompt entries registered with `WithPrompt`; gated by the prompt allow-list and audited. |
 | resources/list + resources/read | Present | Static resources registered with `WithResource`; gated by the resource allow-list and audited. |

@@ -31,7 +31,7 @@ The returned counter implements `llm.TokenCounter` and plugs into bench's `metri
 ## Supported encodings
 
 | Encoding | Constant | Models |
-|---|---|---|
+| --- | --- | --- |
 | `o200k_base` | `tiktoken.O200kBase` | GPT-4o, o-series |
 | `cl100k_base` | `tiktoken.Cl100kBase` | GPT-3.5-turbo, GPT-4 |
 | `p50k_base` | `tiktoken.P50kBase` | older Codex / text-davinci |

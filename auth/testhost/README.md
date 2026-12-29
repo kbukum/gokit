@@ -54,7 +54,7 @@ Supply `-assets /absolute/browser/build` to serve a browser consumer's build at 
 The production protocol is owned by [`auth/session`](../README.md). The browser never reads or stores its opaque credential. Its cookie is `__Host-session`, Secure, HttpOnly, SameSite=Strict, Path=/, with no Domain.
 
 | Operation | Contract |
-|---|---|
+| --- | --- |
 | Sign in | `POST /auth/login`, JSON username/password, exact host `Origin`; the fixture username is `fixture-user`, with its generated password read only from private runner state |
 | Session status | `GET /auth/session`; authenticated identity, absolute `expiresAt` and signed `csrfToken`; never renews or sets a cookie |
 | Sign out | `POST /auth/logout`, with `X-CSRF-Token`; revokes the session family and cancels local streams before returning 204 |
@@ -73,7 +73,7 @@ Each worker owns its fixture file, database, process and browser context. **Cook
 `-init-fixture` creates a new 0600 file and never overwrites one. It contains synthetic password/API-key/control credentials and independent digest/CSRF keys. Treat it as private ephemeral state, not a shared wire fixture or retained artifact. Diagnostics are bounded by the process owner to 64 KiB per output stream.
 
 | Test-only route | Required result |
-|---|---|
+| --- | --- |
 | `GET /_test/ready` | 200 with `{"protocol":"gokit.session.v1","runId":"…","buildId":"…","schemaVersion":1}` after actual migration readiness; storage outage is not ready |
 | `POST /_test/reset` | Runner `X-Test-Control`; quiescent requests/streams required; transactional fixture reset preserves mounted routes and migration metadata |
 | `GET /_test/state` | Non-secret `statusPending` observation for the held-status journey |

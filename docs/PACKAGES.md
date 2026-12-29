@@ -8,14 +8,14 @@ This file is the bird's-eye index.
 ## Compatibility
 
 | Go version | gokit version |
-|------------|---------------|
-| 1.27.5+    | current development branch |
-| 1.26+      | v0.2.0 |
+| --- | --- |
+| 1.27.5+ | current development branch |
+| 1.26+ | v0.2.0 |
 
 ## Core Packages
 
 | Package | Import | Description |
-|---|---|---|
+| --- | --- | --- |
 | `errors` | `gokit/errors` | Structured errors with codes, HTTP status mapping, RFC 9457 |
 | `config` | `gokit/config` | Configuration loading & validation with `Environment` type, strict mode, change watching, and sinks |
 | `logging` | `gokit/logging` | Structured logging on `log/slog`: pluggable handler chain (masking, sampling, per-module levels, context enrichment, OTLP) with a bring-your-own-sink port and context/span helpers |
@@ -44,7 +44,7 @@ This file is the bird's-eye index.
 ## Sub-Modules
 
 | Module | Import | Description |
-|---|---|---|
+| --- | --- | --- |
 | `auth` | `gokit/auth` | Typed principal/credential chain, opaque sessions, JWT/OIDC and password hashing |
 | `authz` | `gokit/authz` | Permission checking, wildcard pattern matching |
 | `database` | `gokit/database` | Explicit-driver database component — pooling, migrations, health |
@@ -80,7 +80,7 @@ This file is the bird's-eye index.
 ## Nested Adapter Modules
 
 | Module | Import | Description |
-|---|---|---|
+| --- | --- | --- |
 | `cache/redis` | `gokit/cache/redis` | Redis cache adapter |
 | `database/postgres` | `gokit/database/postgres` | PostgreSQL database driver |
 | `database/sqlite` | `gokit/database/sqlite` | SQLite database driver |
@@ -105,7 +105,7 @@ This file is the bird's-eye index.
 ## Nested Test Utility Modules
 
 | Module | Import | Description |
-|---|---|---|
+| --- | --- | --- |
 | `connect/testutil` | `gokit/connect/testutil` | ConnectRPC test helpers |
 | `auth/testhost` | `gokit/auth/testhost` | Isolated trusted HTTPS auth/Connect/SSE fixture; test-only controls and owned teardown |
 | `dag/testutil` | `gokit/dag/testutil` | DAG test helpers |
@@ -119,7 +119,7 @@ This file is the bird's-eye index.
 ## Layered Architecture (Foundation → Specialist)
 
 | Group | Packages | Focus |
-|---|---|---|
+| --- | --- | --- |
 | **Foundation** | errors, config, logging, version, codec, fs | Configuration, logging, errors, encoding, filesystem |
 | **Utilities** | util, encryption, validation | Helpers and data validation |
 | **Architecture** | di, provider, component, bootstrap, hook | DI, lifecycle, provider pattern, event hooks |
@@ -142,7 +142,7 @@ Where each package sits is in [Architecture](ARCHITECTURE.md); the original rati
 
 Core and sub-modules are tagged in lock-step. Each sub-module has its own `go.mod` and path-scoped release tag:
 
-```
+```text
 v0.3.0-alpha.1                  ← core module
 server/v0.3.0-alpha.1           ← server sub-module
 database/sqlite/v0.3.0-alpha.1  ← nested sub-module

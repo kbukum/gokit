@@ -2,10 +2,27 @@
        replace-sync replace-check \
        clean help release-plan release-status release-readiness release-tag \
        release-publish-dry-run release-publish list-tags release-dry ci ci-test ci-lint ensure-act toven-canary module-index release-bump examples \
-       consumer-check fuzz fuzz-plan vuln licenses tidy-check actionlint
+       consumer-check fuzz fuzz-plan vuln licenses tidy-check actionlint \
+       tools tool-govulncheck tool-go-licenses tool-actionlint tool-gremlins hooks quality guard-test script-test changelog-check \
+       markdown-check zizmor secrets tools-audit mutation
 
 GOMOD := ./gomod.sh
 AUTH_HOST_ARGS ?=
+
+# Pinned tools live in .tools/ (`make tools`) and shadow global installs.
+TOOLS_DIR := $(CURDIR)/.tools
+TOOL_BIN := $(TOOLS_DIR)/bin
+TOOL_VENV := $(TOOLS_DIR)/venv/bin
+export PATH := $(TOOL_BIN):$(PATH)
+ACTIONLINT_VERSION := v1.7.12
+GOVULNCHECK_VERSION := v1.8.0
+GO_LICENSES_VERSION := v2.0.1
+GREMLINS_VERSION := v0.9.2
+# Build Go tools with at least the repository's Go floor, so analyzers can load its packages.
+GO_FLOOR := $(shell sed -n 's/^go //p' go.mod 2>/dev/null)
+GO_INSTALL := GOBIN="$(TOOL_BIN)" GOTOOLCHAIN=go$(GO_FLOOR)+auto go install
+# Modules and root packages whose tests are mutation-tested.
+MUTATION_TARGETS := security encryption fs auth authz
 # Candidate Toven binary for the read-only self-hosting canary. Defaults to a
 # `toven` on PATH; point it at a freshly built binary to dogfood a candidate,
 # e.g. `make TOVEN=../toven/target/release/toven toven-canary`.
@@ -145,9 +162,75 @@ tidy-check:
 	@$(TOVEN) run tidy
 
 ## Lint GitHub Actions workflows, including their run: scripts through shellcheck, as CI does.
-actionlint:
+actionlint: tool-actionlint
 	@command -v shellcheck >/dev/null || { echo "error: shellcheck is required to check run: scripts (install: brew install shellcheck, or apt-get install shellcheck)" >&2; exit 1; }
-	@go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+	@$(TOOL_BIN)/actionlint
+
+## Install every pinned repository tool into .tools/ (needs Go, Node.js and Python 3).
+tools: tool-govulncheck tool-go-licenses tool-actionlint tool-gremlins
+	@python3 -m venv "$(TOOLS_DIR)/venv"
+	@$(TOOL_VENV)/pip install --quiet --disable-pip-version-check --require-hashes -r scripts/requirements.txt
+	@npm ci --prefix scripts/markdown --ignore-scripts --no-audit --no-fund
+	@scripts/install-tools.sh "$(TOOL_BIN)"
+
+tool-govulncheck:
+	@$(GO_INSTALL) golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
+
+tool-go-licenses:
+	@$(GO_INSTALL) github.com/google/go-licenses/v2@$(GO_LICENSES_VERSION)
+
+tool-actionlint:
+	@$(GO_INSTALL) github.com/rhysd/actionlint/cmd/actionlint@$(ACTIONLINT_VERSION)
+
+tool-gremlins:
+	@$(GO_INSTALL) github.com/go-gremlins/gremlins/cmd/gremlins@$(GREMLINS_VERSION)
+
+## Install tools and the Git hooks in .pre-commit-config.yaml.
+hooks: tools
+	@$(TOOL_VENV)/pre-commit install --install-hooks
+
+## Repository checks that are not Go builds or tests; CI's "Repository checks" job runs this.
+quality: guard-test script-test changelog-check markdown-check actionlint zizmor secrets tools-audit
+
+## Test the agent pre-tool guard hook.
+guard-test:
+	@python3 .github/hooks/test_guard.py
+
+## Test the CI helper scripts (needs Toven).
+script-test:
+	@TOVEN="$(TOVEN)" $(TOOL_VENV)/python -m pytest -q scripts/test_govulncheck.py scripts/test_module_replaces.py \
+		scripts/test_fuzz.py scripts/test_integration_modules.py
+	@TOVEN="$(TOVEN)" $(TOOL_VENV)/python -m unittest discover -s scripts -p test_validation.py
+
+changelog-check:
+	@./scripts/check_changelog_unreleased.sh
+
+## Markdown lint plus an offline link and anchor check.
+markdown-check:
+	@scripts/markdown/node_modules/.bin/markdownlint-cli2
+	@$(TOOL_BIN)/lychee --offline --include-fragments=full --hidden --no-progress \
+		--exclude-path '(^|/)(node_modules|target|\.tools|\.git|tmp)/' '**/*.md'
+
+## Audit workflows, the composite action, Dependabot and pre-commit config. GH_TOKEN enables online audits.
+zizmor:
+	@$(TOOL_VENV)/zizmor --no-progress .
+
+## Scan the full Git history for secrets.
+secrets:
+	@$(TOOL_BIN)/gitleaks git --redact --no-banner .
+
+## Audit the pinned tool dependencies (npm and Python) for known vulnerabilities.
+tools-audit:
+	@npm audit --prefix scripts/markdown --audit-level=moderate
+	@$(TOOL_VENV)/pip-audit --require-hashes --disable-pip -r scripts/requirements.txt
+
+## Mutation-test security-relevant code (scheduled in CI, never gating). M=<target> narrows it.
+mutation: tool-gremlins
+	@set -e; for target in $(or $(M),$(MUTATION_TARGETS)); do \
+		echo "==> mutation: $$target"; \
+		if [ -f "$$target/go.mod" ]; then (cd "$$target" && $(TOOL_BIN)/gremlins unleash); \
+		else $(TOOL_BIN)/gremlins unleash "./$$target"; fi; \
+	done
 
 ## Update dependencies (M=<module>, W=core|contrib)
 update:
@@ -353,7 +436,11 @@ help:
 	@echo "  make fmt      [M=]            Format code"
 	@echo "  make tidy     [M=] [W=]       Run go mod tidy"
 	@echo "  make tidy-check               Fail on untidy go.mod/go.sum"
+	@echo "  make tools                    Install pinned tools into .tools/"
+	@echo "  make hooks                    Install tools and Git hooks"
+	@echo "  make quality                  Repository checks: docs, workflows, secrets, scripts"
 	@echo "  make actionlint               Lint GitHub Actions workflows"
+	@echo "  make mutation [M=]            Mutation-test security-relevant code"
 	@echo "  make replace-sync             Sync intra-repo replace directives"
 	@echo "  make replace-check            Verify intra-repo replace graph (read-only)"
 	@echo "  make update   [M=] [W=]       Update dependencies"

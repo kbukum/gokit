@@ -7,7 +7,7 @@ Rules: [Enforcement](../../../engineering.md#enforcement), [Known gaps](../../..
 ## Look for
 
 | Check | Severity |
-|---|---|
+| --- | --- |
 | Doc, skill, or comment claims a rule is enforced when no gate checks it | should-fix |
 | A gate weakened: floor lowered, linter disabled, job made optional, `continue-on-error` added, suppression without a reason | blocker |
 | A coverage ratchet in `toven.toml` lowered instead of raised | blocker |

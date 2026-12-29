@@ -11,7 +11,7 @@ go get github.com/kbukum/gokit/modelhub@latest
 ## Packages
 
 | Package | Reads |
-|---|---|
+| --- | --- |
 | `modelhub/dockerhub` | Docker Hub API listings: a namespace's repositories with pull and star counts, a repository's overview, and its tags with manifest digests and download sizes. |
 | `modelhub/oci` | OCI registry model artifacts, such as Docker Hub `ai/*`: manifests and their annotations, CNCF ModelPack and Docker model configs, weight and projector layer sizes, tags, digests by HEAD, and byte ranges of blobs. |
 | `modelhub/huggingface` | Hugging Face Hub search, model details, file sizes, LFS digests, licenses, gating, and byte ranges of repository files. |

@@ -7,7 +7,7 @@ A streaming dataset-collection framework: bounded sources feed typed transforms 
 It is split into focused sub-packages by concern:
 
 | Package | Surface |
-|---|---|
+| --- | --- |
 | [`payload`](payload) | `Payload`/`Item` with an in-memory cap and file spill; `FromBytes`, `FromFile`, and the bounding `Limits` (`WithDefaults`) |
 | [`record`](record) | `record.New` and the sorted-key `Record`; `ReadCSV`/`ReadJSONArray`/`ReadJSONLines`, `WriteCSV`/`WriteJSONArray`/`WriteJSONLines`, low-level `ParseCSV`/…, `Filter`/`SelectColumns`, and the `FileSource`/`FileTarget` record item family |
 | [`sample`](sample) | the blob item family: labeled, offset-carrying `sample.Item` over a bounded payload; `NewSliceSource`/`NewDirSource` and a real/AI-splitting `LocalTarget` |

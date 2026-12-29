@@ -7,7 +7,7 @@ Rules: [Errors and resilience](../../../engineering.md#errors-and-resilience), [
 ## Look for
 
 | Check | Severity |
-|---|---|
+| --- | --- |
 | `panic`, `log.Fatal`, ignored error, or unchecked type assertion on a runtime path | blocker |
 | Zero value with `nil` error on a real failure | blocker |
 | Lost cause (no `%w`), or untyped error on a public path | should-fix |

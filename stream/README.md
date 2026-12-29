@@ -1,6 +1,6 @@
 # stream
 
-**Pull-based data pipeline with composable operators, plus a bounded push fan-out source**
+Pull-based data pipeline with composable operators, plus a bounded push fan-out source.
 
 `stream` provides lazy, backpressure-aware data processing for Go. Pipelines pull values on demand — no work happens until you call `Collect`, `Drain`, or `ForEach`. This design naturally handles flow control without buffering or blocking. For the genuinely push-shaped "one source, many observers" case, `Broadcaster` fans events out to independent subscribers with bounded, drop-on-overflow buffers.
 
@@ -36,26 +36,26 @@ import (
 
 func main() {
     ctx := context.Background()
-    
+
     // Create a pipeline from a slice
     src := stream.FromSlice([]int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10})
-    
+
     // Double each value
     doubled := stream.Map(src, func(_ context.Context, n int) (int, error) {
         return n * 2, nil
     })
-    
+
     // Keep only even numbers
     evens := stream.Filter(doubled, func(n int) bool {
         return n%2 == 0
     })
-    
+
     // Collect results
     results, err := stream.Collect(ctx, evens)
     if err != nil {
         panic(err)
     }
-    
+
     fmt.Println(results) // [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]
 }
 ```
@@ -65,7 +65,7 @@ func main() {
 ### Operator reference
 
 | Canonical operator | gokit symbol | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `map` | `stream.Map` | Lazy, ordered one-to-one transform. |
 | `filter` | `stream.Filter` | Pulls until a value matches the predicate. |
 | `batch` | `stream.Batch` | Emits by size or timeout. |
@@ -87,7 +87,7 @@ func main() {
 ### Synchronous Operators
 
 | Operator | Description |
-|----------|-------------|
+| ---------- | ------------- |
 | `Map[I, O](p *Pipeline[I], fn func(context.Context, I) (O, error)) *Pipeline[O]` | Transform each value |
 | `FlatMap[I, O](p *Pipeline[I], fn func(context.Context, I) (Iterator[O], error)) *Pipeline[O]` | Transform each value into multiple values |
 | `Filter[T](p *Pipeline[T], fn func(T) bool) *Pipeline[T]` | Keep values matching predicate |
@@ -100,7 +100,7 @@ func main() {
 ### Concurrent Operators
 
 | Operator | Description |
-|----------|-------------|
+| ---------- | ------------- |
 | `Buffer[T](p *Pipeline[T], size int) *Pipeline[T]` | Decouple producer/consumer with buffered channel |
 | `Parallel[I, O](p *Pipeline[I], n int, fn func(context.Context, I) (O, error)) *Pipeline[O]` | Concurrent Map with worker pool (order NOT preserved) |
 | `Merge[T](pipelines ...*Pipeline[T]) *Pipeline[T]` | Combine pipelines concurrently (order NOT preserved) |
@@ -110,7 +110,7 @@ func main() {
 For the "watch one source → fan a typed change stream out to many independent observers" shape (config reloads, service discovery, cache invalidation, secret rotation), use `Broadcaster[T]`. Each subscriber owns a private bounded channel: a subscriber lagging beyond its buffer drops the overflow (backpressure by drop) but never blocks the broadcaster or its peers. Dropped overflow is observable — without changing drop semantics — via `DroppedCount()` and an optional `WithBroadcastOnDrop` hook that a consumer can bridge to a metric.
 
 | Operator | Description |
-|----------|-------------|
+| ---------- | ------------- |
 | `NewBroadcaster[T](opts ...BroadcasterOption) *Broadcaster[T]` | Create a fan-out bus (default buffer `DefaultBroadcastBuffer` = 64) |
 | `WithBroadcastBuffer(size int) BroadcasterOption` | Set per-subscriber buffer (clamped to >= 1) |
 | `WithBroadcastOnDrop(hook func()) BroadcasterOption` | Observe each dropped event (hook runs under the lock; keep it cheap, e.g. bridge to a counter) |
@@ -141,7 +141,7 @@ b.Broadcast(newConfig) // reaches every live subscriber; slow ones drop overflow
 ### Stream/Time-Aware Operators
 
 | Operator | Description |
-|----------|-------------|
+| ---------- | ------------- |
 | `Throttle[T](p *Pipeline[T], interval time.Duration) *Pipeline[T]` | Rate-limit values (drop values arriving faster than interval) |
 | `Batch[T](p *Pipeline[T], size int, timeout time.Duration) *Pipeline[[]T]` | Collect N items or wait timeout, emit as slice |
 | `Debounce[T](p *Pipeline[T], duration time.Duration) *Pipeline[T]` | Wait for silence before emitting latest value |
@@ -150,8 +150,9 @@ b.Broadcast(newConfig) // reaches every live subscriber; slow ones drop overflow
 | `SlidingWindow[T](p *Pipeline[T], timeFn func(T) time.Time, windowSize, slideBy time.Duration) *Pipeline[[]T]` | Overlapping event-time windows with configurable slide |
 
 ### Terminal Operators
+
 | Operator | Description |
-|----------|-------------|
+| ---------- | ------------- |
 | `Collect[T](ctx context.Context, p *Pipeline[T]) ([]T, error)` | Pull all values into a slice |
 | `Drain[T](p *Pipeline[T], sink func(context.Context, T) error) *Runnable` | Pull values and pass to a sink, discard results |
 | `ForEach[T](ctx context.Context, p *Pipeline[T], fn func(context.Context, T) error) error` | Apply function to each value |
@@ -159,7 +160,7 @@ b.Broadcast(newConfig) // reaches every live subscriber; slow ones drop overflow
 ### Source Constructors
 
 | Constructor | Description |
-|-------------|-------------|
+| ------------- | ------------- |
 | `FromSlice[T](items []T) *Pipeline[T]` | Create pipeline from slice |
 | `From[T](iter Iterator[T]) *Pipeline[T]` | Create pipeline from any iterator (including `provider.Iterator[T]`) |
 | `FromFunc[T](fn func(context.Context) Iterator[T]) *Pipeline[T]` | Create pipeline from an iterator-producing function |
@@ -312,12 +313,14 @@ results, err := stream.Collect(ctx, processed)
 ### Pull vs Push
 
 **Pull-based** (this library):
+
 - Downstream pulls from upstream
 - Natural backpressure — producer only works when consumer is ready
 - No buffering required
 - Lazy evaluation — nothing happens until terminal operator runs
 
 **Push-based** (channels, reactive streams):
+
 - Upstream pushes to downstream
 - Requires explicit backpressure mechanism
 - Buffering often needed
@@ -355,11 +358,11 @@ Use `FromSlice` for deterministic test data:
 func TestPipeline(t *testing.T) {
     ctx := context.Background()
     src := stream.FromSlice([]int{1, 2, 3})
-    
+
     doubled := stream.Map(src, func(_ context.Context, n int) (int, error) {
         return n * 2, nil
     })
-    
+
     result, err := stream.Collect(ctx, doubled)
     require.NoError(t, err)
     assert.Equal(t, []int{2, 4, 6}, result)
