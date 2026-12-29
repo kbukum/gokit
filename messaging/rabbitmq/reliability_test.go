@@ -47,6 +47,63 @@ func TestProducerReplacesAFailedChannel(t *testing.T) {
 	}
 }
 
+func TestConsumerSetupFailuresKeepTheCauseAndReleaseResources(t *testing.T) {
+	cause := errors.New("broker refused")
+	for _, step := range []string{"channel", "exchange", "queue", "bind", "qos", "consume"} {
+		t.Run(step, func(t *testing.T) {
+			ch := &fakeRabbitChannel{}
+			conn := &fakeRabbitConn{ch: ch}
+			switch step {
+			case "channel":
+				conn.channelErr = cause
+			case "exchange":
+				ch.exchangeErr = cause
+			case "queue":
+				ch.queueErr = cause
+			case "bind":
+				ch.bindErr = cause
+			case "qos":
+				ch.qosErr = cause
+			case "consume":
+				ch.consumeErr = cause
+			}
+			c := &Consumer{
+				cfg:   Config{Exchange: "ex", ExchangeType: "topic", PrefetchCount: 1},
+				dial:  func(Config) (rabbitConn, error) { return conn, nil },
+				topic: "orders", queue: "orders",
+			}
+			err := c.Consume(context.Background(), func(context.Context, messaging.Message) error { return nil })
+			if !errors.Is(err, cause) {
+				t.Fatalf("Consume = %v, want the broker cause", err)
+			}
+			if !conn.closed || (step != "channel" && !ch.closed) {
+				t.Fatalf("closed conn=%t channel=%t", conn.closed, ch.closed)
+			}
+		})
+	}
+}
+
+func TestConfigValidateRejectsUnusableSettings(t *testing.T) {
+	for name, change := range map[string]func(*Config){
+		"missing host":      func(c *Config) { c.URL = "amqps://" },
+		"other scheme":      func(c *Config) { c.URL = "https://localhost" },
+		"negative prefetch": func(c *Config) { c.PrefetchCount = -1 },
+		"queue name":        func(c *Config) { c.QueueName = "bad queue!" },
+		"bad duration":      func(c *Config) { c.RequeueDelay = "soon" },
+		"zero duration":     func(c *Config) { c.PublishTimeout = "0s" },
+	} {
+		cfg := Config{URL: "amqps://localhost:5671/"}
+		cfg.ApplyDefaults()
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("baseline config: %v", err)
+		}
+		change(&cfg)
+		if cfg.Validate() == nil {
+			t.Errorf("%s: want a validation error", name)
+		}
+	}
+}
+
 type nackRecorder struct {
 	fakeAcknowledger
 	requeued []bool
