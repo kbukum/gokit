@@ -6,6 +6,8 @@ Subprocess execution with context cancellation, signal handling, and provider in
 
 The `process` package provides argv-only execution with context cancellation, process groups, and structured results. Results distinguish exit status, deadline, cancellation, and forced termination. Set a positive `Command.MaxOutputBytes` for bounded Run/Stream capture; zero means unlimited.
 
+With the default lifecycle, `Run` and `Stream` never wait longer than the grace period for output that descendants hold open after the process exits; that is an error wrapping `exec.ErrWaitDelay`. A failed or canceled call kills whatever is left of the process group.
+
 For long-running or unreliable subprocesses, the package integrates with gokit's provider and resilience frameworks — adding retry, circuit breaker, and generic I/O adapters.
 
 ## Installation
