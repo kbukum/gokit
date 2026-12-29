@@ -47,7 +47,8 @@ func RetryHandler(handler messaging.MessageHandler, cfg RetryMiddlewareConfig) m
 		if err == nil {
 			return nil
 		}
-		if cfg.OnExhausted == nil {
+		// A canceled delivery is redelivered, not treated as exhausted: shutdown must not dead-letter messages.
+		if cfg.OnExhausted == nil || ctx.Err() != nil {
 			return err
 		}
 		return cfg.OnExhausted(ctx, msg, err)

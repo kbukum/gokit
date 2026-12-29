@@ -224,10 +224,10 @@ Cross-cutting concerns that wrap any `MessageHandler`:
 | Middleware | Description |
 | ------------ | ------------- |
 | `RetryHandler` | Automatic retry with configurable backoff |
-| `DeadLetterProducer` | Opt-in DLQ routing with canonical `original_topic`, `error`, `retry_count`, `timestamp`, `headers`, and `payload` fields plus redaction |
+| `DeadLetterProducer` | Opt-in DLQ routing that forwards the original key, payload and headers, so a dead letter can be replayed, and adds `x-dlq-original-topic`, `x-dlq-error` (redacted and bounded) and `x-dlq-timestamp` |
 | `TracingHandler` | OpenTelemetry trace context propagation |
 | `CircuitBreakerHandler` | Circuit breaker around message processing |
-| `DedupHandler` | LRU-based message deduplication with TTL |
+| `DedupHandler` | Skips messages that already succeeded within the TTL; failed deliveries run again |
 | `InstrumentHandler` | OTel counters and histogram for processing metrics |
 
 ```go
@@ -245,7 +245,9 @@ Adapts messaging primitives to the gokit provider pattern for use in DAGs and pi
 
 - `ProducerAsSink` — wraps a Producer as a `provider.Sink[Message]`
 - `EventProducerAsSink` — wraps a Producer as a `provider.Sink[Event]`
-- `ConsumerAsStream` — wraps a Consumer as a `provider.Stream`
+- `ConsumerAsStream` — wraps a Consumer as a `provider.Stream`; a message is acknowledged when `Next` is called again, and consumer failures are returned by `Next`
+
+`NewBatchProducer` keeps a batch until it is published: a failed flush is retried, a full pending batch rejects new messages, and timed-flush failures go to `BatchConfig.OnError`.
 
 ### `testutil/` — Test Mocks
 
@@ -259,7 +261,7 @@ Broker-agnostic mocks for unit testing:
 
 Broker adapters are secure by default. Kafka requires TLS unless `AllowInsecureDev` is set; NATS requires `tls://` or `wss://`; RabbitMQ requires `amqps://`. Credentials are provided through typed config fields, not broker URLs or hardcoded examples. Topic, subject, queue, and consumer-group names are validated before construction or use.
 
-DLQ routing is disabled until explicitly configured. The shared config carries DLQ intent, but adapters that cannot provide broker-managed DLQ reject enabled adapter DLQ settings and expect callers to wire the broker-agnostic `DeadLetterProducer` middleware instead.
+DLQ routing is disabled until explicitly configured. A dead letter carries the original payload, so give the DLQ topic the same access controls as its source. The shared config carries DLQ intent, but adapters that cannot provide broker-managed DLQ reject enabled adapter DLQ settings and expect callers to wire the broker-agnostic `DeadLetterProducer` middleware instead.
 
 ## Testing
 

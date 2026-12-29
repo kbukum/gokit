@@ -3,6 +3,7 @@ package middleware
 import (
 	"container/list"
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -39,7 +40,19 @@ func (c *DedupConfig) applyDefaults() {
 type dedupEntry struct {
 	key  string
 	seen time.Time
+	done bool
 }
+
+type dedupState int
+
+const (
+	dedupNew dedupState = iota
+	dedupBusy
+	dedupDone
+)
+
+// ErrDuplicateInFlight reports a duplicate delivered while the first copy is still being handled.
+var ErrDuplicateInFlight = errors.New("messaging: duplicate message is still being handled")
 
 // dedupCache is a bounded LRU cache with TTL support.
 type dedupCache struct {
@@ -61,9 +74,8 @@ func newDedupCache(maxSize int, ttl time.Duration) *dedupCache {
 	}
 }
 
-// seen returns true if key is already in the cache (and not expired). If absent or expired,
-// it adds/refreshes the entry and returns false.
-func (c *dedupCache) seen(key string) bool {
+// reserve claims key for one delivery, or reports that it is being handled or already succeeded.
+func (c *dedupCache) reserve(key string) dedupState {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -71,11 +83,14 @@ func (c *dedupCache) seen(key string) bool {
 
 	if elem, ok := c.index[key]; ok {
 		entry := elem.Value.(*dedupEntry)
+		if !entry.done {
+			return dedupBusy
+		}
 		if now.Sub(entry.seen) < c.ttl {
 			// Move to front (most recently seen).
 			c.entries.MoveToFront(elem)
 			entry.seen = now
-			return true
+			return dedupDone
 		}
 		// Expired — remove and re-add below.
 		c.entries.Remove(elem)
@@ -94,12 +109,31 @@ func (c *dedupCache) seen(key string) bool {
 
 	elem := c.entries.PushFront(&dedupEntry{key: key, seen: now})
 	c.index[key] = elem
-	return false
+	return dedupNew
+}
+
+// settle records a successful delivery, or forgets a failed one so it can be redelivered.
+func (c *dedupCache) settle(key string, succeeded bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	elem, ok := c.index[key]
+	if !ok {
+		return
+	}
+	if !succeeded {
+		c.entries.Remove(elem)
+		delete(c.index, key)
+		return
+	}
+	entry := elem.Value.(*dedupEntry)
+	entry.done, entry.seen = true, c.nowFunc()
 }
 
 // DedupHandler wraps a MessageHandler with deduplication logic.
-// Messages with a previously seen key (within the TTL window) are silently skipped.
-// This follows the existing middleware convention in gokit.
+// A message whose key already succeeded within the TTL window is skipped. A failed delivery is forgotten, so its
+// redelivery runs again, and a duplicate that arrives while the first copy is still being handled fails with
+// [ErrDuplicateInFlight] so the broker redelivers it.
 func DedupHandler(handler messaging.MessageHandler, cfg DedupConfig) messaging.MessageHandler {
 	cfg.applyDefaults()
 	cache := newDedupCache(cfg.WindowSize, cfg.TTL)
@@ -110,9 +144,17 @@ func DedupHandler(handler messaging.MessageHandler, cfg DedupConfig) messaging.M
 			// No dedup key — always process.
 			return handler(ctx, msg)
 		}
-		if cache.seen(key) {
+		switch cache.reserve(key) {
+		case dedupDone:
 			return nil // duplicate — skip
+		case dedupBusy:
+			return ErrDuplicateInFlight
+		case dedupNew:
 		}
-		return handler(ctx, msg)
+		succeeded := false
+		defer func() { cache.settle(key, succeeded) }()
+		err := handler(ctx, msg)
+		succeeded = err == nil
+		return err
 	}
 }
