@@ -14,6 +14,8 @@ TOOLS_DIR := $(CURDIR)/.tools
 TOOL_BIN := $(TOOLS_DIR)/bin
 TOOL_VENV := $(TOOLS_DIR)/venv/bin
 export PATH := $(TOOL_BIN):$(PATH)
+# Keep `make test-affected BASE=<ref>` out of the test environment, where config loading would read it.
+unexport BASE
 ACTIONLINT_VERSION := v1.7.12
 GOVULNCHECK_VERSION := v1.8.0
 GO_LICENSES_VERSION := v2.0.1
