@@ -22,24 +22,22 @@ These third-party modules live in opt-in sub-modules so the core stays clean.
 
 Dependency-free modules:
 
-- `media` — pure standard library (`image`, `image/jpeg`, `image/png`, …); heavy audio/video/matrix work stays rskit-only, so no codec libraries are vendored.
-- `cli` — standard library only (`fmt`, `os`, `flag`-free custom parsing); the CLI is the one place stdout is expected.
+- `media` — pure standard library (`image`, `image/jpeg`, `image/png`, …); heavy audio and video work is out of scope, so no codec libraries are vendored.
+- `cli` — standard library only (`fmt`, `os`, `flag`); the CLI is the one place stdout is expected.
 - `dataset` — standard library only.
 
 ## Version constraints
 
 The minimum supported toolchain is the `go` directive in the root `go.mod`. Dependency updates are candidates, not automatic approvals: build, test, vulnerability, and license gates must pass before adopting them.
 
-`toven vuln` and CI use the same suppression-aware scanner. It scans each selected module independently (`GOWORK=off`) using symbol-level source analysis and fails on unsuppressed imported advisories as well as reachable ones. The wrapper controls the scan level and mode and verifies them in the output, so reduced-detail scans cannot bypass reachable-advisory controls. Malformed or incomplete scanner output fails the gate. Security, licenses, fuzz smoke tests, and integration tests run on pull requests, merge queues, and main; the aggregate gate rejects skipped jobs when Go or CI inputs changed. Temporary Dependabot ignores prevent the known affected versions below from being proposed again; they do not replace the security gate or block future patched releases.
+`toven vuln` and CI use the same suppression-aware scanner. It scans each selected module independently (`GOWORK=off`) using symbol-level source analysis and fails on unsuppressed imported advisories as well as reachable ones. The wrapper controls the scan level and mode and verifies them in the output, so reduced-detail scans cannot bypass reachable-advisory controls. Malformed or incomplete scanner output fails the gate. Security, licenses, fuzz, and integration jobs run on pull requests, merge queues, and main; the aggregate gate rejects skipped jobs when Go or CI inputs changed.
 
 | Dependency | Selected version | Constraint |
 | --- | --- | --- |
-| `google.golang.org/grpc` | `v1.83.2` | Patched stable release. Newer `v1.84.0` is affected by [GO-2026-6443](https://pkg.go.dev/vuln/GO-2026-6443); do not move to it or an unreleased development fix. |
-| gRPC consumers | `grpc-gateway/v2 v2.30.0`, `proto/otlp v1.11.0`, `google.golang.org/api v0.297.0` | Retain versions compatible with the patched gRPC release. Newer versions require the affected line through minimum-version selection. |
-| `k8s.io/kube-openapi` | `v0.0.0-20260721132016-d427ff9ee9ad` | The revision required by [Kubernetes apimachinery v0.37.1](https://github.com/kubernetes/apimachinery/blob/v0.37.1/go.mod). Newer development snapshots use structured-merge-diff/v7, incompatible with the released libraries' v6 schema types. |
+| `k8s.io/kube-openapi` | `v0.0.0-20260721132016-d427ff9ee9ad` | The revision required by [Kubernetes apimachinery v0.37.4](https://github.com/kubernetes/apimachinery/blob/v0.37.4/go.mod). Newer development snapshots use structured-merge-diff/v7, incompatible with the released libraries' v6 schema types. |
 | `github.com/segmentio/asm` | `v1.1.5` | Latest MIT-licensed patch used by MCP's JSON dependency. [v1.2.1 uses MIT-0](https://github.com/segmentio/asm/blob/v1.2.1/LICENSE), which the current scanner does not classify and the allow-list does not approve. This is a tooling/policy constraint, not a missing upstream license; adoption needs scanner support and maintainer approval. |
 
-Validation tools (golangci-lint, govulncheck, go-licenses) are pinned in [CI](../.github/workflows/ci.yml). Build local copies with the `go.mod` toolchain or newer so the tools can analyze the repository's language version.
+Tool versions are pinned in the [Makefile](../Makefile), [`scripts/install-tools.sh`](../scripts/install-tools.sh), and the lock files under [`scripts/`](../scripts/). `make tools` builds the Go tools with at least the `go.mod` toolchain so they can analyze the repository's language version.
 
 ## Known suppressions
 

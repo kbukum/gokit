@@ -1,7 +1,5 @@
 name: CodeQL
 
-# CodeQL static analysis for Go. Closes F-037 (no CodeQL workflow).
-#
 # Runs on push, PR, and weekly schedule so dormant branches still get
 # scanned periodically.
 

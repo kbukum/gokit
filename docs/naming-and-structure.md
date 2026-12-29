@@ -22,4 +22,4 @@ Organize by focused, well-named files within a package; never pile unrelated con
 
 ## Enforcement
 
-These rules are **advisory**. Review checks them through the [placement and ownership lens](../.github/skills/review/references/placement-ownership.md), and `make structure` (`scripts/check-structure.sh`) reports declare-only `doc.go`, large-file, crowded-package, and coverage-padding test-file names without failing CI. This matches rskit's advisory `declare-only-aggregator` approach. A layer-hardening step fixes the violations in its scope against this convention.
+These rules are **advisory**. Review checks them through the [placement and ownership lens](../.github/skills/review/references/placement-ownership.md), and `make structure` (`scripts/check-structure.sh`) reports declare-only `doc.go`, large-file, crowded-package, and coverage-padding test-file names without failing CI.

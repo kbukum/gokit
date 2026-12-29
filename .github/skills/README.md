@@ -16,7 +16,6 @@ Skill names/descriptions are discovery context; bodies load on activation; refer
 | [fix-reviews](fix-reviews/SKILL.md) | Evaluate PR review comments and fix valid patterns across the affected change; only when asked. |
 | [new-backend](new-backend/SKILL.md) | Add an opt-in, config-selected backend implementing the owning module's typed contract. |
 | [new-module](new-module/SKILL.md) | Add a Go package or module with layer, workspace, documentation, and test wiring. |
-| [parity](parity/SKILL.md) | Align a capability with sibling kits while preserving idiomatic APIs and tracking deliberate gaps. |
 | [release](release/SKILL.md) | Prepare or publish a release through the repository's version, validation, and supply-chain gates. |
 | [review](review/SKILL.md) | Review a diff, package, or tree for placement, runtime safety, public API, tests, quality, docs, and gates. |
 | [validate](validate/SKILL.md) | Run the repository's build, test, lint, and documentation gates scoped to the change. |

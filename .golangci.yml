@@ -30,11 +30,7 @@ linters:
     - rowserrcheck
     # --- Architecture / layering ---
     - depguard
-    # --- Test discipline (F-053, partial) ---
-    # Conservative permissive defaults — these catch new code that is clearly
-    # wrong without forcing a sweep over legacy tests. The remaining linters
-    # from the original finding (paralleltest, revive) require large-scale
-    # fixups and are tracked separately. contextcheck enabled per #99.
+    # --- Test discipline ---
     - tparallel
     - testifylint
     - nilnil
@@ -42,13 +38,9 @@ linters:
     - contextcheck
   exclusions:
     rules:
-      # Test files have a narrower exclusion list than before (F-022 #52).
-      # `errcheck`, `gosec`, `noctx`, `unparam` and `unused` remain disabled
-      # in tests as a pragmatic concession (test setup intentionally ignores
-      # close errors, uses weak rand, etc.). `gocritic` and `errorlint` were
-      # removed from the blanket — they catch real bugs in test code too.
-      # `contextcheck` is exempted for tests: each table row legitimately
-      # creates its own context.Background() / context.WithTimeout root.
+      # Tests intentionally ignore some errors and use weak randomness, and
+      # `contextcheck` is exempt because each table row creates its own root
+      # context. `gocritic` and `errorlint` still apply: they catch real bugs.
       - path: "_test\\.go"
         linters:
           - errcheck
@@ -64,8 +56,7 @@ linters:
         text: "shadow"
       # bootstrap/summary.go intentionally calls fmt.Fprintf on a configurable
       # writer; errors are surfaced through the writer's contract, not
-      # propagated. Was: whole-file errcheck exclusion (F-079 #81); now
-      # scoped to the specific call pattern.
+      # propagated.
       - path: "bootstrap/summary\\.go"
         linters:
           - errcheck
@@ -107,9 +98,6 @@ linters:
     gosec:
       excludes:
         # Codes valid for the pinned golangci-lint's gosec.
-        # Mirrored by gosec.toml for the `// #nosec`-honouring annotations
-        # path. Standalone gosec CI job removed (F-005 #35) — golangci-lint's
-        # gosec is the single source of truth.
         - G115  # Integer overflow conversion — too noisy across the codebase.
         - G404  # math/rand acceptable for non-security paths (jitter, IDs).
         - G306  # File permissions — flagged at specific call sites where 0644 is intentional.
@@ -125,8 +113,7 @@ linters:
       comparison: true
     depguard:
       # Enforce architectural layering: foundation packages must not import
-      # transport packages. Closes F-014; prevents F-012 (worker → sse) from
-      # recurring.
+      # transport packages.
       #
       # Tiers:
       #   foundation : transport-agnostic primitives & utilities
@@ -139,7 +126,7 @@ linters:
           files:
             - "$gokit/worker/**/*.go"
             - "$gokit/errors/**/*.go"
-            - "$gokit/logger/**/*.go"
+            - "$gokit/logging/**/*.go"
             - "$gokit/validation/**/*.go"
             - "$gokit/hook/**/*.go"
             - "$gokit/util/**/*.go"
@@ -160,7 +147,7 @@ linters:
             - pkg: github.com/kbukum/gokit/inference
               desc: "foundation packages must not import L7 AI modules for shared vocabulary; consume ai instead."
             - pkg: github.com/kbukum/gokit/sse
-              desc: "foundation packages must not import transport (sse). Define a local interface and accept any concrete that satisfies it. See F-012."
+              desc: "foundation packages must not import transport (sse). Define a local interface and accept any concrete that satisfies it."
             - pkg: github.com/kbukum/gokit/server
               desc: "foundation packages must not import transport (server)."
             - pkg: github.com/kbukum/gokit/grpc
@@ -236,7 +223,7 @@ formatters:
   enable:
     - gofmt
     - goimports
-    - gofumpt   # F-080 #81: stricter formatter, superset of gofmt.
+    - gofumpt
   settings:
     goimports:
       local-prefixes:

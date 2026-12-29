@@ -33,7 +33,7 @@ make check-fast M=<module>         # build + vet + lint
 make test M=<module> T=<pattern>   # one module, race + shuffle
 make test-affected                 # changed modules and their dependents
 make check-<domain>                # one domain; `toven groups` lists them
-make fmt M=<path>                  # format
+.tools/bin/golangci-lint fmt <path> # format as lint expects (gofumpt, goimports)
 make tidy M=<module>               # go mod tidy (CI runs make tidy-check)
 make check                         # full validation before a PR
 ```
@@ -80,15 +80,11 @@ Which rules these gates check, and which they don't, is in [Enforcement](.github
 
 Run CI locally with `make ci` (Docker and act), `make ci-test`, or `make ci-lint`.
 
-## Sibling parity
-
-Shared abstractions (`AppError`, `Component`, `Provider`, `Stream`, lifecycle hooks) are tracked for parity with [rskit](https://github.com/kbukum/rskit). When you change one here, open a tracking issue in rskit so the change can be evaluated there.
-
 ## Related documents
 
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant v2.1
 - [SECURITY.md](SECURITY.md) — vulnerability reporting and supply chain
-- [GOVERNANCE.md](GOVERNANCE.md) — roles, decisions, sibling-parity contract
+- [GOVERNANCE.md](GOVERNANCE.md) — roles and decisions
 - [MAINTAINERS.md](MAINTAINERS.md) — maintainers and areas
 - [docs/policy/SEMVER.md](docs/policy/SEMVER.md) · [docs/policy/DEPRECATION.md](docs/policy/DEPRECATION.md)
 - [docs/adr/](docs/adr/) — architecture decision records

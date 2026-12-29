@@ -17,7 +17,7 @@ Rules: [Public API and stability](../../../engineering.md#public-api-and-stabili
 | Compatibility shim, wrapper, or "keep the old path" hedge in pre-1.0 code | should-fix |
 | Error that does not tell the caller what failed or what to do | should-fix |
 | Stuttering name (`cache.NewCache`) | nit |
-| Change to a shared abstraction (`AppError`, `Component`, `Provider`, `Stream`) without an rskit parity note | should-fix |
+| Change to a shared abstraction (`AppError`, `Component`, `Provider`, `Stream`) without listing the affected modules and callers | should-fix |
 
 ## Detection starters
 

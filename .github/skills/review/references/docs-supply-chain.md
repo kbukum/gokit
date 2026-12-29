@@ -13,17 +13,16 @@ Rules: [Documentation and consumer experience](../../../engineering.md#documenta
 | Behavior change without a CHANGELOG `[Unreleased]` entry | should-fix |
 | Module added, renamed, or removed without its Toven group and `make module-index` | should-fix |
 | Guidance restating a rule instead of linking its owner; a claim of enforcement no gate makes | should-fix |
-| Hard-wrapped Markdown prose; broken relative link or anchor | nit |
+| Hard-wrapped Markdown prose | nit |
 | New dependency that the standard library or an owner covers, or that is unmaintained | should-fix |
 | Dependency with an open advisory, or a disallowed license | blocker |
 | `govulncheck` finding silenced without a reason in `.github/govulncheck-suppressions.json` | blocker |
 | Untidy `go.mod`/`go.sum`; new module missing from workspaces | should-fix |
-| Workflow action pinned by tag instead of SHA, or broad job permissions | should-fix |
+| Broad job permissions, or a new tool download without a pinned version and checksum | should-fix |
 
 ## Detection starters
 
 ```bash
-grep -rn 'uses:' .github/workflows .github/actions | grep -v '@[0-9a-f]\{40\}' | grep -v 'uses: \./'
 git diff --name-only <base>...HEAD | grep -E 'go\.mod|toven\.toml|MODULE-INDEX|CHANGELOG'
 grep -rn --include=*.go '^func [A-Z]\|^type [A-Z]' <path> | grep -v _test.go   # spot-check godoc
 ```
@@ -35,5 +34,5 @@ make tidy-check     # read-only tidiness
 make vuln           # govulncheck per module
 make licenses       # license allow-list
 make module-index   # regenerate, then check git diff
-make actionlint     # when workflows change
+make quality        # Markdown and links, workflows, secrets, tool audits
 ```

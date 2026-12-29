@@ -117,7 +117,7 @@ Configure production limits with `WithLimits`. Raising summary or segment sizes 
 
 Every reporter uses `Generate(ctx, writer, report.Input{Result, Store, Diff})`. Store and Diff are optional. JSON, Markdown, table, CSV, HTML, Vega-Lite, and JUnit render eligibility and verdict when a diff is present. JUnit uses explicit `bench.Bound{Metric, Value, Kind: bench.Min|bench.Max, Limit}` through `report.WithBounds`. Missing metrics or subvalues fail closed, and comparison adds an eligibility test case.
 
-The JSON schema is **2.0**. Detailed samples are not part of `RunResult`. The rskit mirror is pending; version 1.0 interchange is not claimed.
+The JSON schema is **2.0**. Detailed samples are not part of `RunResult`, and version 1.0 interchange is not supported.
 
 ## Reproduce
 

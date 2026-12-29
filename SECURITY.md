@@ -12,10 +12,7 @@ gokit is pre-1.0. Security fixes go to the latest release line.
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in gokit, please report it **privately** using one of the following channels:
-
-1. **Preferred**: [GitHub Security Advisories](https://github.com/kbukum/gokit/security/advisories/new) — opens a private disclosure thread visible only to maintainers.
-2. **Alternative**: Email the maintainers (see [MAINTAINERS.md](MAINTAINERS.md)) with subject prefix `[SECURITY]`.
+If you discover a security vulnerability in gokit, report it **privately** through [GitHub Security Advisories](https://github.com/kbukum/gokit/security/advisories/new), which opens a disclosure thread visible only to maintainers.
 
 Do **not** open a public GitHub issue for security reports.
 
@@ -51,11 +48,12 @@ When using gokit in production:
 - Review `gosec` and `govulncheck` findings regularly (`make lint` includes `gosec`; CI runs `govulncheck` per module on every push).
 - Authenticate the original request with the typed auth chain before HTTP/Connect/SSE dispatch. Credentials belong in secure host-only session cookies or supported headers, never URLs. Optional authentication accepts missing credentials only; invalid, duplicate or mixed credentials fail closed. Unsafe cookie requests require signed CSRF.
 
-Threats, trust boundaries, and secure defaults are described in the [security model](docs/security-model.md).
+Threats, trust boundaries, and secure defaults are described in the [security model](docs/security-model.md). The [security checklist](.github/security-checklist.md) maps each claimed property to the test or gate that proves it.
 
 ## Supply Chain
 
-- All GitHub Actions used in CI are pinned to commit SHAs (see `.github/workflows/`). No gate checks this yet.
-- Dependency updates are automated via Dependabot (`.github/dependabot.yml`).
-- Module Go versions are kept consistent across all sub-modules; a step in the CI `gate` job enforces this.
-- Every dependency's license is checked against an allow-list on each push (`scripts/check-licenses.sh`); strong copyleft (GPL/LGPL/AGPL) and unknown licenses fail CI. New direct dependencies are justified and audited in [`docs/dependencies.md`](docs/dependencies.md).
+- GitHub Actions are pinned to commit SHAs with job-scoped permissions; `zizmor` and `actionlint` check the workflows.
+- Dependency updates are automated via Dependabot (`.github/dependabot.yml`) with a cooldown.
+- Every module uses the same Go version; the CI `gate` job enforces this.
+- Every dependency's license is checked against an allow-list (`make licenses`); strong copyleft (GPL/LGPL/AGPL) and unknown licenses fail CI. Direct dependency decisions are recorded in [`docs/dependencies.md`](docs/dependencies.md).
+- A secret scan of the full history runs in CI and on staged changes in the Git hooks.

@@ -23,6 +23,6 @@ gh pr create --draft --base main --title "<conventional-title>" --body-file <pat
 - Group changes by concern; avoid file inventories, code recipes, and execution history.
 - State affected modules, public-contract changes, and necessary pre-stable breaking changes.
 - Check only verified testing and checklist items. Distinguish unit, adapter, process, and integration evidence.
-- For public abstractions, confirm [sibling parity](../parity/SKILL.md) or identify the outstanding gap. Cross-repository references use full URLs.
+- For security-relevant changes, confirm the [security checklist](../../security-checklist.md) still holds. Cross-repository references use full URLs.
 
 Apply the [engineering standard](../../engineering.md). Review and fix in-scope defects before publication; green tooling alone is insufficient. Never request reviewers or trigger a review implicitly.

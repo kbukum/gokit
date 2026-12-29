@@ -1,6 +1,6 @@
 # Test layout
 
-The single source of truth for **where tests live** in gokit and **how they are named**. It describes gokit as it already is, so the convention can be applied consistently as packages are hardened. This is the Go-idiomatic sibling of rskit's `docs/TEST-LAYOUT.md`: the same three tiers, expressed the Go way.
+The single source of truth for **where tests live** in gokit and **how they are named**.
 
 The reuse rule for shared test tooling — fakes, clocks, harnesses, assertions belong in the owning `testutil`, never inline — is governed together with the production concern owners in [`concern-owners.md`](concern-owners.md). Naming and file-organization rules for source live in [`naming-and-structure.md`](naming-and-structure.md); this document covers test placement only.
 
@@ -45,4 +45,4 @@ Fakes, clocks, spies/recorders, setup harnesses, and assertions are a **shipped 
 
 ## Enforcement
 
-Test placement is checked in review, not by a hard gate — see the [tests and proof lens](../.github/skills/review/references/tests-proof.md). The advisory `make structure` (`scripts/check-structure.sh`) reports coverage-padding test-file names alongside the declare-only `doc.go` and large-file advisories. Nothing here blocks CI, matching rskit's advisory approach.
+Test placement is checked in review, not by a hard gate — see the [tests and proof lens](../.github/skills/review/references/tests-proof.md). The advisory `make structure` (`scripts/check-structure.sh`) reports coverage-padding test-file names alongside the declare-only `doc.go` and large-file advisories. Nothing here blocks CI.

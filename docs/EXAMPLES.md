@@ -27,10 +27,13 @@ func main() {
     }
     cfg.ApplyDefaults()
 
-    log := logging.New(&logging.Config{
+    log, err := logging.New(&logging.Config{
         Level:  "info",
         Format: "console",
     }, cfg.Name)
+    if err != nil {
+        panic(err)
+    }
 
     log.Info("service configured", map[string]any{
         "env": cfg.Environment,
@@ -47,11 +50,13 @@ srvCfg := &server.Config{Host: "0.0.0.0", Port: 8080}
 srvCfg.ApplyDefaults()
 
 srv := server.New(srvCfg, log)
-srv.ApplyDefaults("my-service", healthChecker)
+srv.ApplyDefaults("my-service", components.HealthAll) // components is a *component.Registry
 
 srv.GinEngine().GET("/api/items", itemsHandler)
 
-srv.Start(ctx)
+if err := srv.Start(ctx); err != nil {
+    return err
+}
 defer srv.Stop(ctx)
 ```
 
@@ -217,7 +222,7 @@ t := tool.FromFunc("get_weather", "Get current weather for a city",
     })
 
 registry := tool.NewRegistry()
-_ = registry.Register(t)
+_ = registry.Register(t.AsCallable())
 
 result, err := registry.Call(tool.NewContext(ctx), "get_weather", json.RawMessage(`{"city":"Berlin"}`))
 fmt.Println(result.Text())

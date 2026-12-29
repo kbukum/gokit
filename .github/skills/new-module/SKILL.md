@@ -12,7 +12,7 @@ Placement: [Architecture](../../../docs/ARCHITECTURE.md). Rules: [Placement and 
 2. Pick the layer and domain (`toven groups`). Every import must point down the [layer table](../../../docs/ARCHITECTURE.md#package-layers); inject a lower contract instead of importing upward.
 3. Create concern-named files and a declare-only `doc.go`.
 4. For a new module: set its import path and the root `go` directive, run `make replace-sync`, and add it to `go.work` and `core.go.work` or `contrib.go.work`. Nested paths need the right replace depth.
-5. Add it to its domain group in `toven.toml` (any Toven run checks `allow_groups`), run `make module-index`, and wire direct callers. Track sibling capabilities through [parity](../parity/SKILL.md).
+5. Add it to its domain group in `toven.toml` (any Toven run checks `allow_groups`), run `make module-index`, and wire direct callers.
 6. Implement test first, with shared helpers and real integration proof where required.
 7. Run [validate](../validate/SKILL.md) for the module: format, build, vet, lint, race + shuffle tests, `make structure`, and `make tidy-check`. Use `make tidy` only when manifests change.
 

@@ -11,7 +11,8 @@ Follow [Releasing](../../../docs/RELEASING.md), [Versioning](../../../docs/VERSI
 ## Acceptance
 
 - Use a clean, current `main` and authorized maintainer access.
-- Run `make release-readiness`, then the full gates: `make check`, `make lint`, `make test-coverage`, `make vuln`, `make licenses`, and `make tidy-check`. Review the project with the [review](../review/SKILL.md) skill's project mode.
+- Run `make release-readiness`, then the full gates: `make check`, `make lint`, `make test-coverage`, `make vuln`, `make licenses`, `make tidy-check`, and `make quality`. Review the project with the [review](../review/SKILL.md) skill's project mode.
+- Confirm the [security checklist](../../security-checklist.md) holds, including the `release` environment protection it requires.
 - Verify the highest published version and target availability on the Go proxy for every discovered module, not just the root. Git tags and changelog entries cannot establish proxy availability.
 - Choose a version strictly above all published versions; published tags are immutable.
 - Keep release notes concise and high-level, with meaningful breaking changes preserved.

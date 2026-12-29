@@ -18,7 +18,7 @@ Rules: [Enforcement](../../../engineering.md#enforcement), [Known gaps](../../..
 ## Detection starters
 
 ```bash
-git diff <base>...HEAD -- .golangci.yml codecov.yml toven.toml Makefile .github/workflows
+git diff <base>...HEAD -- .golangci.yml codecov.yml toven.toml Makefile .pre-commit-config.yaml .markdownlint-cli2.jsonc .gitleaksignore .github/workflows .github/zizmor.yml
 grep -n 'continue-on-error' .github/workflows/*.yml
 grep -rn 'enforced\|enforces\|gated by\|CI fails' --include=*.md . | grep -v '^./tmp/'
 ```

@@ -87,6 +87,7 @@ for name in layered(groups):
     emoji = DOMAIN_EMOJI.get(name, "📦")
     title = DOMAIN_TITLES.get(name, name.replace("-", " ").title())
     lines.append(f"## {emoji} {title}  (`make check-{name}`)")
+    lines.append("")
     if group["description"]:
         lines.append(group["description"])
         lines.append("")

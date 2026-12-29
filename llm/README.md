@@ -80,7 +80,7 @@ go test ./llm/providers -run '^TestStreamingIntegration$' -race -shuffle=on -cou
 go test ./httpclient ./llm ./llm/providers ./sse -race -shuffle=on -count=1 -timeout=90s
 ```
 
-The integration uses owned loopback HTTP with 100ms failure budgets, a 1s total call budget and 2s scenario/cleanup watchdogs. It checks success, missing headers/progress, stalls, cancellation, unterminated events, malformed/provider failures, incomplete EOF and cumulative overflow, including exactly one request and released upstream handlers/admission. Boundary tests also cover the default 1 MiB SSE and NDJSON limits. Mirroring these contracts into rskit is separate work.
+The integration uses owned loopback HTTP with 100ms failure budgets, a 1s total call budget and 2s scenario/cleanup watchdogs. It checks success, missing headers/progress, stalls, cancellation, unterminated events, malformed/provider failures, incomplete EOF and cumulative overflow, including exactly one request and released upstream handlers/admission. Boundary tests also cover the default 1 MiB SSE and NDJSON limits.
 
 ## Token counting
 

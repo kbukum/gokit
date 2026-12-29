@@ -38,3 +38,7 @@ go get github.com/kbukum/gokit/auth@v0.2.0
 ```
 
 For unreleased local development, use relative `replace` directives. After publication, verify the selected root and nested versions with `GOPROXY=https://proxy.golang.org go list -m <module>@<version>`.
+
+## Resolve a missing version
+
+A zero-date pseudo-version usually means the module's path-scoped tag is missing or the consumer did not select a published version. Inspect the remote tags and the Go proxy, then request a published version or use a local `replace`. If publication is needed, follow [Releasing](RELEASING.md); never cut ad-hoc tags or reuse a version.

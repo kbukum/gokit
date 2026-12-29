@@ -56,7 +56,7 @@ func main() {
 
 A passphrase chosen by a person needs stretching, so the default derives each message key with PBKDF2-SHA256 at 600,000 iterations: tens of milliseconds of CPU per operation, by design. A random key, such as a mounted key file, needs no stretching. Pass `WithKeyMaterial()` and each message key comes from HKDF-SHA256 over the key and the envelope's random salt, with an algorithm-specific info string, in microseconds. `New` refuses key material shorter than 32 bytes.
 
-The envelope version records the derivation: 1 for passphrases, 2 for key material. An encryptor opens only its own version, so a passphrase can never be used against key-material ciphertext or the reverse. rskit-encryption produces and opens the same envelopes; both kits test the same vectors.
+The envelope version records the derivation: 1 for passphrases, 2 for key material. An encryptor opens only its own version, so a passphrase can never be used against key-material ciphertext or the reverse. The key-material envelope is checked against independently computed test vectors.
 
 ## Mounted encryption keys
 

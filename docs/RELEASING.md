@@ -6,19 +6,13 @@ See [Versioning](VERSIONING.md) for tag conventions and [SemVer](policy/SEMVER.m
 
 ## Prerequisites and gates
 
-Use authorized maintainer access and a clean, current `main`. Publishing through Actions requires access to the protected `release` environment; local publishing requires the configured signing key. Use the repository's declared Go and pinned tools.
+Use authorized maintainer access and a clean, current `main`. Publishing through Actions requires the `release` GitHub environment, which the repository owner configures with required reviewers and a `main`-only deployment rule; local publishing requires the configured signing key. Use the repository's declared Go and pinned tools.
 
 Before release, run the complete gates:
 
 ```bash
-toven format-check
-toven lint
-toven build
-toven check
-toven test -- -race -count=1 -shuffle=on
-toven vuln
-toven tidy
-scripts/check-licenses.sh
+make check lint test-coverage
+make vuln licenses tidy-check quality
 ```
 
 Review the project as well. Green commands do not replace architecture, lifecycle, or security review.

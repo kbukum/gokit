@@ -18,7 +18,7 @@ gokit has a **single core maintainer**. This is a known sustainability risk for 
 - **Security**: `auth`, `auth/oidc`, `encryption`
 - **Storage**: `storage/*`, `cache/*`
 
-If you are interested, please open an issue using the [engineering review template](.github/ISSUE_TEMPLATE/) describing your area of interest and recent contributions, or start by picking up issues labelled `good-first-issue` / `help-wanted`.
+If you are interested, please open a [feature request](https://github.com/kbukum/gokit/issues/new?template=feature_request.yml) describing your area of interest and recent contributions, or start by picking up issues labelled `good first issue` / `help wanted`.
 
 ## How Maintainers Are Added
 
@@ -47,4 +47,4 @@ _No emeritus maintainers yet._
 
 ## Contact
 
-For routine project communication, use GitHub issues or discussions. For security issues, see [SECURITY.md](SECURITY.md).
+For routine project communication, use GitHub issues. For security issues, see [SECURITY.md](SECURITY.md).
