@@ -39,7 +39,7 @@ func (r *Registry) WithHumanApproval(h HumanApproval) *Registry {
 	return r
 }
 
-// WithToolPolicy attaches a per-tool resilience policy. The policy is stored, not enforced: orchestrators that own the dispatch loop look it up via PolicyFor and wrap their invocation. Storing it here keeps the registry as the single source of truth for "what governs this tool".
+// WithToolPolicy attaches a per-tool resilience policy that Call applies around the tool's invocation, after its gates pass.
 func (r *Registry) WithToolPolicy(name string, policy *resilience.Policy) *Registry {
 	r.mu.Lock()
 	defer r.mu.Unlock()

@@ -29,8 +29,8 @@
 // Destructive tools ([SafetyDestructive]) are always human-gated, and both the sensitivity
 // and human-approval defaults deny,
 // so a call fails closed until an operator wires a real evaluator/approver.
-// A per-tool [github.com/kbukum/gokit/resilience.Policy] can be attached via [Registry.WithToolPolicy]
-// and read back with [Registry.PolicyFor].
+// A per-tool [github.com/kbukum/gokit/resilience.Policy] attached with [Registry.WithToolPolicy],
+// or a fallback passed with [WithFallbackPolicy], wraps only the invocation, after every gate has passed.
 //
 // # Package layout
 //
