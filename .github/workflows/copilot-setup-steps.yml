@@ -41,5 +41,5 @@ jobs:
         run: |
           set -euo pipefail
           make tools
-          ./gomod.sh cmd "go mod download"
+          go mod download # every module in go.work
           { echo "$PWD/.tools/bin"; dirname "$TOVEN"; } >> "$GITHUB_PATH"
