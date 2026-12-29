@@ -43,12 +43,12 @@ func TestLoadConfigRejectsInvalidProfileNames(t *testing.T) {
 }
 
 func TestLoadConfigImplicitProfileIsOptionalButValidated(t *testing.T) {
-	t.Setenv("ENVIRONMENT", "staging")
+	t.Setenv("SVC_ENVIRONMENT", "staging")
 	var cfg ServiceConfig
 	if err := LoadConfig("svc", &cfg, WithProfile(""), WithProfileDir(t.TempDir()), WithoutDiscovery()); err != nil {
 		t.Fatalf("missing implicit profile failed: %v", err)
 	}
-	t.Setenv("ENVIRONMENT", "../staging")
+	t.Setenv("SVC_ENVIRONMENT", "../staging")
 	if err := LoadConfig("svc", &cfg, WithProfile(""), WithProfileDir(t.TempDir()), WithoutDiscovery()); !errors.Is(err, ErrInvalidProfile) {
 		t.Fatalf("invalid implicit profile err = %v", err)
 	}
@@ -56,11 +56,11 @@ func TestLoadConfigImplicitProfileIsOptionalButValidated(t *testing.T) {
 
 func TestLoadConfigProfileDirLoadsOnlyThatDirectory(t *testing.T) {
 	dir := t.TempDir()
-	if err := util.WriteFile(filepath.Join(dir, "local-dev.env"), []byte("VERSION=profile-dir\n")); err != nil {
+	if err := util.WriteFile(filepath.Join(dir, "local-dev.env"), []byte("SVC_VERSION=profile-dir\n")); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("VERSION", "")
-	if err := os.Unsetenv("VERSION"); err != nil {
+	t.Setenv("SVC_VERSION", "")
+	if err := os.Unsetenv("SVC_VERSION"); err != nil {
 		t.Fatal(err)
 	}
 	var cfg ServiceConfig

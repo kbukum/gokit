@@ -555,20 +555,20 @@ path = "/var/log/toml-service.log"
 }
 
 func TestLoggingCallerKeyIsCallerFromEnv(t *testing.T) {
-	t.Setenv("LOGGING_CALLER", "true")
-	t.Setenv("LOGGING_WITH_CALLER", "false")
+	t.Setenv("SVC_LOGGING_CALLER", "true")
+	t.Setenv("SVC_LOGGING_WITH_CALLER", "false")
 
 	var cfg ServiceConfig
 	if err := LoadConfig("svc", &cfg); err != nil {
 		t.Fatalf("LoadConfig failed: %v", err)
 	}
 	if !cfg.Logging.Caller {
-		t.Fatal("LOGGING_CALLER should set logging.caller")
+		t.Fatal("SVC_LOGGING_CALLER should set logging.caller")
 	}
 }
 
 func TestLoggingWithCallerEnvKeyDoesNotReplaceCaller(t *testing.T) {
-	t.Setenv("LOGGING_WITH_CALLER", "true")
+	t.Setenv("SVC_LOGGING_WITH_CALLER", "true")
 
 	var cfg ServiceConfig
 	if err := LoadConfig("svc", &cfg); err != nil {
@@ -592,8 +592,8 @@ version: "1.0.0"
 	}
 
 	// Set env var to override
-	os.Setenv("NAME", "from-env")
-	defer os.Unsetenv("NAME")
+	os.Setenv("SVC_NAME", "from-env")
+	defer os.Unsetenv("SVC_NAME")
 
 	var cfg ServiceConfig
 	if err := LoadConfig("svc", &cfg, WithConfigFile(cfgPath)); err != nil {
@@ -608,7 +608,7 @@ func TestLoadConfigEnvFileLoaded(t *testing.T) {
 	dir := t.TempDir()
 	envPath := filepath.Join(dir, ".env")
 
-	envContent := "VERSION=3.0.0-env\n"
+	envContent := "SVC_VERSION=3.0.0-env\n"
 	if err := util.WriteFile(envPath, []byte(envContent)); err != nil {
 		t.Fatal(err)
 	}
@@ -622,7 +622,7 @@ func TestLoadConfigEnvFileLoaded(t *testing.T) {
 		t.Errorf("Version = %q, want '3.0.0-env'", cfg.Version)
 	}
 
-	os.Unsetenv("VERSION")
+	os.Unsetenv("SVC_VERSION")
 }
 
 func TestLoadConfigMissingFileUsesDefaults(t *testing.T) {
@@ -840,13 +840,9 @@ func TestLoadConfigVeryLongValues(t *testing.T) {
 func TestLoadConfigEmptyServiceName(t *testing.T) {
 	fs := &mockFS{files: map[string]bool{}}
 	var cfg ServiceConfig
-	// Empty service name should trigger validation failure (name is required).
 	err := LoadConfig("", &cfg, WithFileSystem(fs))
-	if err == nil {
-		t.Fatal("LoadConfig with empty service name should return validation error")
-	}
-	if !strings.Contains(err.Error(), "config.name is required") {
-		t.Errorf("unexpected error: %v", err)
+	if !errors.Is(err, ErrInvalidEnvPrefix) {
+		t.Fatalf("err = %v, want ErrInvalidEnvPrefix", err)
 	}
 }
 
@@ -1070,15 +1066,15 @@ version: "1.0.0"
 
 	// .env overrides version
 	envPath := filepath.Join(dir, ".env")
-	envContent := "VERSION=2.0.0-from-env\n"
+	envContent := "SVC_VERSION=2.0.0-from-env\n"
 	if err := util.WriteFile(envPath, []byte(envContent)); err != nil {
 		t.Fatal(err)
 	}
 
 	// Real env var overrides name
-	os.Setenv("NAME", "from-real-env")
-	defer os.Unsetenv("NAME")
-	defer os.Unsetenv("VERSION")
+	os.Setenv("SVC_NAME", "from-real-env")
+	defer os.Unsetenv("SVC_NAME")
+	defer os.Unsetenv("SVC_VERSION")
 
 	var cfg ServiceConfig
 	err := LoadConfig("svc", &cfg, WithConfigFile(cfgPath), WithEnvFile(envPath))

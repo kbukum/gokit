@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	iofs "io/fs"
@@ -67,12 +68,14 @@ var (
 	ErrFileNotFound = errors.New("config: file not found")
 	// ErrInvalidProfile reports a profile name that is not a lowercase slug, so it cannot escape the profile directory.
 	ErrInvalidProfile = errors.New("config: invalid profile name")
+	// ErrInvalidEnvPrefix reports a service name or prefix that yields no usable environment variable prefix.
+	ErrInvalidEnvPrefix = errors.New("config: invalid environment variable prefix")
 
 	profileName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 )
 
 // ResolveFiles finds config and env files for a service. Explicit paths and an explicitly named profile must exist;
-// discovered files and an ENVIRONMENT-derived profile are optional.
+// discovered files and an <PREFIX>_ENVIRONMENT-derived profile are optional.
 func (cr *Resolver) ResolveFiles(serviceName string, opts LoaderConfig) (ResolvedFiles, error) {
 	resolved := ResolvedFiles{
 		ConfigFile: opts.ConfigFile,
@@ -108,7 +111,11 @@ func (cr *Resolver) ResolveFiles(serviceName string, opts LoaderConfig) (Resolve
 	if opts.ProfileEnabled {
 		profile, required := opts.Profile, opts.Profile != ""
 		if !required {
-			profile = os.Getenv("ENVIRONMENT")
+			prefix, err := envPrefix(cmp.Or(opts.EnvPrefix, serviceName))
+			if err != nil {
+				return ResolvedFiles{}, err
+			}
+			profile = os.Getenv(prefix + "ENVIRONMENT")
 		}
 		file, err := cr.findProfileEnvFile(profile, opts.ProfileDir, opts.DisableDiscovery)
 		if err != nil {
@@ -222,7 +229,9 @@ type LoaderConfig struct {
 	ProfileDir     string // Only directory searched for <profile>.env (optional)
 	// DisableDiscovery skips the relative config.yml, .env and profile search so only explicit inputs load.
 	DisableDiscovery bool
-	WarningLogger    WarningFunc
+	// EnvPrefix selects the environment variables that override configuration; empty derives it from the service name.
+	EnvPrefix     string
+	WarningLogger WarningFunc
 }
 
 // LoaderOption is a functional option for LoadConfig.
@@ -256,7 +265,7 @@ func WithEnvFile(path string) LoaderOption {
 
 // WithProfile sets the configuration profile to load.
 // Searches for config/profiles/{profile}.env in standard paths, or only in [WithProfileDir]. A named profile must
-// exist. If profile is empty, the ENVIRONMENT env var names an optional profile. Names must match
+// exist. If profile is empty, the <PREFIX>_ENVIRONMENT env var names an optional profile. Names must match
 // ^[a-z0-9][a-z0-9_-]*$.
 func WithProfile(profile string) LoaderOption {
 	return func(lc *LoaderConfig) {
@@ -275,6 +284,12 @@ func WithoutDiscovery() LoaderOption {
 	return func(lc *LoaderConfig) { lc.DisableDiscovery = true }
 }
 
+// WithEnvPrefix replaces the service-name prefix that environment variables need to override configuration. It is
+// upper-cased, other characters than letters and digits become underscores, and an underscore is appended.
+func WithEnvPrefix(prefix string) LoaderOption {
+	return func(lc *LoaderConfig) { lc.EnvPrefix = prefix }
+}
+
 // WithWarningLogger sets a warning logger callback for non-fatal loader issues.
 func WithWarningLogger(fn WarningFunc) LoaderOption {
 	return func(lc *LoaderConfig) { lc.WarningLogger = fn }
@@ -283,6 +298,10 @@ func WithWarningLogger(fn WarningFunc) LoaderOption {
 // LoadConfig loads configuration for a service into the provided cfg struct.
 // It searches for config.yml and .env files in standard locations, binds environment variables,
 // and unmarshals the result into cfg.
+//
+// Only variables named with the service prefix override configuration: for "my-service", MY_SERVICE_PORT sets port and
+// MY_SERVICE_HTTP_MAX_BYTES sets http.max_bytes. [WithEnvPrefix] replaces the prefix. This applies to values from .env
+// files too.
 func LoadConfig(serviceName string, cfg any, opts ...LoaderOption) error {
 	var lc LoaderConfig
 	for _, opt := range opts {
@@ -290,6 +309,10 @@ func LoadConfig(serviceName string, cfg any, opts ...LoaderOption) error {
 	}
 	if lc.FileSystem == nil {
 		lc.FileSystem = &RealFileSystem{}
+	}
+	prefix, err := envPrefix(cmp.Or(lc.EnvPrefix, serviceName))
+	if err != nil {
+		return err
 	}
 
 	resolver := &Resolver{FileSystem: lc.FileSystem}
@@ -300,10 +323,22 @@ func LoadConfig(serviceName string, cfg any, opts ...LoaderOption) error {
 
 	return loadFromResolvedFiles(cfg, loadPlan{
 		serviceName: serviceName,
+		envPrefix:   prefix,
 		files:       files,
 		fs:          lc.FileSystem,
 		warn:        lc.WarningLogger,
 	})
+}
+
+var nonEnvChars = regexp.MustCompile(`[^A-Z0-9]+`)
+
+// envPrefix normalizes name into an environment variable prefix ending in an underscore.
+func envPrefix(name string) (string, error) {
+	base := strings.Trim(nonEnvChars.ReplaceAllString(strings.ToUpper(name), "_"), "_")
+	if base == "" || base[0] >= '0' && base[0] <= '9' {
+		return "", fmt.Errorf("%w: %q", ErrInvalidEnvPrefix, name)
+	}
+	return base + "_", nil
 }
 
 // Defaultable is implemented by config structs that have default values.
@@ -319,6 +354,7 @@ type Validatable interface {
 // loadPlan bundles the resolved inputs for loadFromResolvedFiles.
 type loadPlan struct {
 	serviceName string
+	envPrefix   string
 	files       ResolvedFiles
 	fs          FileSystem
 	warn        WarningFunc
@@ -343,9 +379,8 @@ func loadFromResolvedFiles(cfg any, plan loadPlan) error {
 		}
 	}
 
-	// 3. Enable automatic environment variable reading
-	v.AutomaticEnv()
-	autoBindEnvVars(v)
+	// 3. Bind the prefixed environment variables
+	autoBindEnvVars(v, plan.envPrefix)
 
 	// 4. Load service .env file
 	if files.EnvFile != "" {
@@ -353,7 +388,7 @@ func loadFromResolvedFiles(cfg any, plan loadPlan) error {
 			return warnAndWrap(warn, "config: failed to load .env file", files.EnvFile, err)
 		}
 		// Re-bind env vars after loading .env to pick up new variables
-		autoBindEnvVars(v)
+		autoBindEnvVars(v, plan.envPrefix)
 	}
 
 	// 5. Unmarshal into config struct (with duration parsing support)
@@ -455,20 +490,16 @@ func pathsByPrefix(path, fileName string) []string {
 	}
 }
 
-// autoBindEnvVars binds environment variables to Viper using BindEnv
-// so config file values still take precedence over environment variables when expected.
-// Only binds variables that match known config key patterns.
-func autoBindEnvVars(v *viper.Viper) {
+// autoBindEnvVars binds the environment variables carrying prefix to the config keys named after the prefix.
+func autoBindEnvVars(v *viper.Viper, prefix string) {
 	for _, env := range os.Environ() {
-		pair := strings.SplitN(env, "=", 2)
-		if len(pair) != 2 {
+		key, _, ok := strings.Cut(env, "=")
+		name, prefixed := strings.CutPrefix(key, prefix)
+		if !ok || !prefixed || name == "" {
 			continue
 		}
 
-		key := pair[0]
-
-		variants := generateEnvKeyVariants(key)
-		for _, variant := range variants {
+		for _, variant := range generateEnvKeyVariants(name) {
 			_ = v.BindEnv(variant, key)
 		}
 	}

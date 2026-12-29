@@ -8,8 +8,9 @@
 //	var cfg ServiceConfig
 //	err := config.LoadConfig("my-service", &cfg)
 //
-// Environment variables override file values: an underscore-separated variable such as
-// DATABASE_HOST binds to the nested key database.host. Use [LoadStrict] to reject
+// Environment variables named with the service prefix override file values: for "my-service",
+// MY_SERVICE_DATABASE_HOST binds to the nested key database.host. Other variables are ignored, and
+// [WithEnvPrefix] replaces the prefix. Use [LoadStrict] to reject
 // unknown keys instead of ignoring them.
 //
 // # Watching and sinks
