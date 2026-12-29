@@ -57,7 +57,7 @@ func (s *MapStore) Clear(_ context.Context, sessionID string) error {
 	return nil
 }
 
-// SlidingWindowStore wraps any Store and keeps only the last N messages.
+// SlidingWindowStore wraps any Store and keeps only the last N messages, extended back to keep tool exchanges whole.
 // If the first message is a SystemMessage, it is preserved outside the window.
 type SlidingWindowStore struct {
 	store       Store
@@ -100,7 +100,7 @@ func (s *SlidingWindowStore) trimToWindow(msgs []chat.Message) []chat.Message {
 		remaining = msgs[1:]
 	}
 	if len(remaining) > s.maxMessages {
-		remaining = remaining[len(remaining)-s.maxMessages:]
+		remaining = tail(remaining, s.maxMessages)
 	}
 	if systemMsg != nil {
 		out := make([]chat.Message, 0, 1+len(remaining))

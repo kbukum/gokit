@@ -114,6 +114,10 @@ for evt := range events {
 }
 ```
 
+## Transcripts and history
+
+Stored and returned transcripts stay valid for providers: when a budget stops a run, unexecuted tool calls get error results, and memory policies never separate tool results from their calls. History is saved even after cancellation; a failed save is returned as the run error alongside the result.
+
 ## When to use
 
 Use `agent` when you want the bounded turn loop, budgets, tool dispatch, hooks, and memory policy in one place instead of building an orchestration loop yourself.

@@ -13,12 +13,14 @@ import (
 // ErrContextExceeded is returned by a Policy that refuses to compact an over-budget conversation.
 var ErrContextExceeded = errors.New("agent: context window exceeded")
 
-// Policy determines how to handle context window overflow by compacting a message slice.
+// Policy determines how to handle context window overflow by compacting a message slice. Implementations keep tool
+// results together with the assistant message that called them.
 type Policy interface {
 	Compact(ctx context.Context, messages []chat.Message, maxTokens int) ([]chat.Message, error)
 }
 
-// RingBuffer keeps only the last KeepLast messages, preserving a leading system message.
+// RingBuffer keeps only the last KeepLast messages, preserving a leading system message and extending back to keep
+// tool exchanges whole.
 type RingBuffer struct{ KeepLast int }
 
 func (p RingBuffer) Compact(_ context.Context, messages []chat.Message, _ int) ([]chat.Message, error) {
@@ -38,7 +40,7 @@ func (p RingBuffer) Compact(_ context.Context, messages []chat.Message, _ int) (
 		}
 	}
 	if len(rest) > keep {
-		rest = rest[len(rest)-keep:]
+		rest = tail(rest, keep)
 	}
 	if system != nil {
 		return append([]chat.Message{system}, rest...), nil
@@ -53,17 +55,19 @@ func (Fail) Compact(_ context.Context, _ []chat.Message, _ int) ([]chat.Message,
 	return nil, ErrContextExceeded
 }
 
-// Truncate keeps only the last KeepLast messages, without preserving a leading system message.
+// Truncate keeps only the last KeepLast messages, extended back to keep tool exchanges whole, without preserving a
+// leading system message.
 type Truncate struct{ KeepLast int }
 
 func (s Truncate) Compact(_ context.Context, messages []chat.Message, _ int) ([]chat.Message, error) {
 	if len(messages) <= s.KeepLast {
 		return messages, nil
 	}
-	return messages[len(messages)-s.KeepLast:], nil
+	return tail(messages, s.KeepLast), nil
 }
 
-// SlidingWindow drops oldest messages until the token count fits maxTokens, preserving a leading system message.
+// SlidingWindow drops the oldest messages, a tool exchange at a time, until the token count fits maxTokens, preserving a
+// leading system message.
 type SlidingWindow struct{ TokenCounter func([]chat.Message) int }
 
 func (s SlidingWindow) Compact(_ context.Context, messages []chat.Message, maxTokens int) ([]chat.Message, error) {
@@ -82,8 +86,8 @@ func (s SlidingWindow) Compact(_ context.Context, messages []chat.Message, maxTo
 			rest = messages[1:]
 		}
 	}
-	for len(rest) > 1 {
-		rest = rest[1:]
+	for next := dropOldest(rest); len(next) > 0; next = dropOldest(rest) {
+		rest = next
 		candidate := rest
 		if system != nil {
 			candidate = append([]chat.Message{system}, rest...)
@@ -129,8 +133,11 @@ func (s Summarize) Compact(ctx context.Context, messages []chat.Message, _ int) 
 		return rest, nil
 	}
 
-	old := rest[:len(rest)-keepLast]
-	recent := rest[len(rest)-keepLast:]
+	recent := tail(rest, keepLast)
+	old := rest[:len(rest)-len(recent)]
+	if len(old) == 0 {
+		return messages, nil
+	}
 	summaryPrompt := s.SummaryPrompt
 	if summaryPrompt == "" {
 		summaryPrompt = "Summarize this conversation concisely, preserving key facts, decisions, and context needed to continue. Be brief."

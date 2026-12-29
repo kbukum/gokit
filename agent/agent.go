@@ -158,13 +158,11 @@ func (a *Agent) runLoop(ctx context.Context, messages []chat.Message, llmCall ll
 		if err := a.budgetError(turnCtx, budgetState{usage: totalUsage, turn: turn, toolCalls: toolCalls}); err != nil {
 			turnSpan.RecordError(err)
 			turnSpan.End()
-			a.persistHistory(turnCtx, msgs)
-			return a.resultForError(runState{msgs: msgs, usage: totalUsage, turns: turn - 1}, err), err
+			return a.stopRun(turnCtx, runState{msgs: msgs, usage: totalUsage, turns: turn - 1}, err)
 		}
 		if err := emit(TurnStart{Turn: turn}); err != nil {
 			turnSpan.End()
-			a.persistHistory(turnCtx, msgs)
-			return a.resultForError(runState{msgs: msgs, usage: totalUsage, turns: turn - 1}, err), err
+			return a.stopRun(turnCtx, runState{msgs: msgs, usage: totalUsage, turns: turn - 1}, err)
 		}
 		if err := a.emitHookErr(turnCtx, StartEvent{Turn: turn}); err != nil {
 			turnSpan.RecordError(err)
@@ -193,25 +191,25 @@ func (a *Agent) runLoop(ctx context.Context, messages []chat.Message, llmCall ll
 		if err := a.budgetError(turnCtx, budgetState{usage: totalUsage, turn: turn, toolCalls: toolCalls}); err != nil {
 			turnSpan.RecordError(err)
 			turnSpan.End()
-			a.persistHistory(turnCtx, msgs)
-			return a.resultForError(runState{msgs: msgs, usage: totalUsage, turns: turn}, err), err
+			msgs = append(msgs, unexecuted(resp.Message.ToolCalls, err)...)
+			return a.stopRun(turnCtx, runState{msgs: msgs, usage: totalUsage, turns: turn}, err)
 		}
 		if !resp.HasToolCalls() {
 			_ = a.emitHookErr(turnCtx, StepCompleteEvent{Turn: turn, Message: resp.Message, Usage: resp.Usage})
 			_ = emit(TurnComplete{Turn: turn, Message: resp.Message, Usage: resp.Usage})
 			turnSpan.End()
-			a.persistHistory(turnCtx, msgs)
+			saveErr := a.persistHistory(turnCtx, msgs)
 			reason := resp.StopReason
 			if reason == "" {
 				reason = StopEndTurn
 			}
-			_ = a.emitHook(turnCtx, StopEvent{Reason: reason})
-			return a.buildResult(runState{msgs: msgs, usage: totalUsage, turns: turn}, resp.Message, reason), nil
+			_ = a.emitHook(turnCtx, StopEvent{Reason: reason, Err: saveErr})
+			return a.buildResult(runState{msgs: msgs, usage: totalUsage, turns: turn}, resp.Message, reason), saveErr
 		}
 		if toolCalls+len(resp.Message.ToolCalls) > a.config.MaxToolCalls {
 			turnSpan.End()
-			a.persistHistory(turnCtx, msgs)
-			return a.resultForError(runState{msgs: msgs, usage: totalUsage, turns: turn}, ErrMaxToolCallsExceeded), ErrMaxToolCallsExceeded
+			msgs = append(msgs, unexecuted(resp.Message.ToolCalls, ErrMaxToolCallsExceeded)...)
+			return a.stopRun(turnCtx, runState{msgs: msgs, usage: totalUsage, turns: turn}, ErrMaxToolCallsExceeded)
 		}
 		toolCalls += len(resp.Message.ToolCalls)
 		for _, msg := range a.executeTools(turnCtx, resp.Message.ToolCalls, emit) {
@@ -230,19 +228,16 @@ func (a *Agent) runLoop(ctx context.Context, messages []chat.Message, llmCall ll
 			_ = a.emitHook(turnCtx, ContextCompacted{OldTokens: oldTokens, NewTokens: newTokens, Strategy: fmt.Sprintf("%T", a.config.Compaction)})
 			if err := emit(Compacted{OldTokens: oldTokens, NewTokens: newTokens}); err != nil {
 				turnSpan.End()
-				a.persistHistory(turnCtx, msgs)
-				return a.resultForError(runState{msgs: msgs, usage: totalUsage, turns: turn}, err), err
+				return a.stopRun(turnCtx, runState{msgs: msgs, usage: totalUsage, turns: turn}, err)
 			}
 		}
 		_ = a.emitHookErr(turnCtx, StepCompleteEvent{Turn: turn, Message: resp.Message, Usage: resp.Usage})
 		if err := emit(TurnComplete{Turn: turn, Message: resp.Message, Usage: resp.Usage}); err != nil {
 			turnSpan.End()
-			a.persistHistory(turnCtx, msgs)
-			return a.resultForError(runState{msgs: msgs, usage: totalUsage, turns: turn}, err), err
+			return a.stopRun(turnCtx, runState{msgs: msgs, usage: totalUsage, turns: turn}, err)
 		}
 		turnSpan.End()
 	}
-	a.persistHistory(ctx, msgs)
 	_ = a.emitHook(ctx, StopEvent{Reason: StopMaxTurns, Err: ErrMaxTurnsExceeded})
-	return a.resultForError(runState{msgs: msgs, usage: totalUsage, turns: a.config.MaxTurns}, ErrMaxTurnsExceeded), ErrMaxTurnsExceeded
+	return a.stopRun(ctx, runState{msgs: msgs, usage: totalUsage, turns: a.config.MaxTurns}, ErrMaxTurnsExceeded)
 }
