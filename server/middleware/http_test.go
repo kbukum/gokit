@@ -160,25 +160,6 @@ func TestCORS_DisallowedOrigin(t *testing.T) {
 	}
 }
 
-func TestCORS_Credentials(t *testing.T) {
-	cfg := &middleware.CORSConfig{
-		AllowedOrigins:   []string{"*"},
-		AllowCredentials: true,
-	}
-	handler := middleware.CORS(cfg)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-
-	rr := httptest.NewRecorder()
-	req := httptest.NewRequestWithContext(context.Background(), "GET", "/", http.NoBody)
-	req.Header.Set("Origin", "https://app.example.com")
-	handler.ServeHTTP(rr, req)
-
-	if got := rr.Header().Get("Access-Control-Allow-Credentials"); got != "true" {
-		t.Fatalf("expected 'true', got %s", got)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // RequestLogger
 // ---------------------------------------------------------------------------

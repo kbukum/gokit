@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"net/netip"
 
 	"github.com/kbukum/gokit/security"
 	"github.com/kbukum/gokit/server/middleware"
@@ -20,6 +21,8 @@ type Config struct {
 	EnableH2C       *bool                 `yaml:"enable_h2c" mapstructure:"enable_h2c"`             // serve HTTP/2 cleartext when TLS is off (default true)
 	TLS             *security.TLSConfig   `yaml:"tls" mapstructure:"tls"`
 	CORS            middleware.CORSConfig `yaml:"cors" mapstructure:"cors"`
+	// TrustedProxies lists the proxy IPs or CIDRs whose X-Forwarded-For and X-Real-IP headers set the client IP. Empty trusts none.
+	TrustedProxies []string `yaml:"trusted_proxies" mapstructure:"trusted_proxies"`
 	// SecurityHeaders configures the secure-by-default response headers applied to every route.
 	// Zero value yields secure defaults; set Disabled to opt out.
 	SecurityHeaders security.HeadersConfig `yaml:"security_headers" mapstructure:"security_headers"`
@@ -66,7 +69,7 @@ func (c *Config) ApplyDefaults() {
 		enabled := true
 		c.EnableH2C = &enabled
 	}
-	if len(c.CORS.AllowedOrigins) == 0 {
+	if len(c.CORS.AllowedOrigins) == 0 && !c.CORS.AllowCredentials {
 		c.CORS.AllowedOrigins = []string{"*"}
 	}
 	if len(c.CORS.AllowedMethods) == 0 {
@@ -115,6 +118,17 @@ func (c *Config) Validate() error {
 	}
 	if _, err := c.SecurityHeaders.HeaderMap(); err != nil {
 		return err
+	}
+	if err := c.CORS.Validate(); err != nil {
+		return fmt.Errorf("server.cors: %w", err)
+	}
+	for _, proxy := range c.TrustedProxies {
+		if _, err := netip.ParsePrefix(proxy); err == nil {
+			continue
+		}
+		if _, err := netip.ParseAddr(proxy); err != nil {
+			return fmt.Errorf("server.trusted_proxies: %q is not an IP or CIDR", proxy)
+		}
 	}
 	return nil
 }
