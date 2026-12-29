@@ -284,7 +284,7 @@ func TestToolHandlerToolError(t *testing.T) {
 	})
 	h := newHandler(t, regWith(t, tl.AsCallable()), &security.Policy{Auditor: sink})
 	res := invoke(t, h, "boom", "boom", json.RawMessage(`{}`))
-	if !res.IsError || !strings.Contains(resultText(res), "kaboom") {
+	if !res.IsError || resultText(res) != "tool execution failed" {
 		t.Fatalf("expected tool error surfaced as error result, got %q", resultText(res))
 	}
 	if sink.last().Attributes["outcome"] != security.OutcomeToolError {

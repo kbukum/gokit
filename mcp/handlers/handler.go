@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"log/slog"
+
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/kbukum/gokit/mcp/security"
@@ -15,10 +17,15 @@ type Handler struct {
 	registry *tool.Registry
 	policy   *security.Policy
 	prefix   string
+	logger   *slog.Logger
 }
 
 // New builds a Handler bound to the SDK server, backing registry, hardening policy,
 // and exposed-name prefix.
-func New(sdk *sdkmcp.Server, registry *tool.Registry, policy *security.Policy, prefix string) *Handler {
-	return &Handler{sdk: sdk, registry: registry, policy: policy, prefix: prefix}
+func New(sdk *sdkmcp.Server, registry *tool.Registry, policy *security.Policy, prefix string, opts ...Option) *Handler {
+	h := &Handler{sdk: sdk, registry: registry, policy: policy, prefix: prefix}
+	for _, opt := range opts {
+		opt(h)
+	}
+	return h
 }

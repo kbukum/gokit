@@ -40,11 +40,29 @@ func (h *Handler) AddInteractiveTool(mcpTool *sdkmcp.Tool, fn InteractiveToolHan
 	if mcpTool.InputSchema == nil {
 		mcpTool.InputSchema = map[string]any{"type": "object"}
 	}
-	var inputSchema schema.JSON
-	if s, ok := mcpTool.InputSchema.(schema.JSON); ok {
-		inputSchema = s
+	inputSchema, err := jsonSchema(mcpTool.InputSchema)
+	if err != nil {
+		// Fail closed: an unreadable schema rejects every call rather than skipping validation.
+		h.logFailure(context.Background(), security.AccessKindTool, toolName, err)
+		inputSchema = schema.JSON{"not": map[string]any{}}
 	}
 	h.sdk.AddTool(mcpTool, h.interactiveToolHandler(toolName, mcpName, inputSchema, fn))
+}
+
+// jsonSchema normalizes any schema value the SDK accepts into a map so it can be validated.
+func jsonSchema(value any) (schema.JSON, error) {
+	if s, ok := value.(schema.JSON); ok {
+		return s, nil
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var s schema.JSON
+	if err := json.Unmarshal(data, &s); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // interactiveToolHandler wraps fn with the fail-closed call gates shared with
@@ -83,11 +101,13 @@ func (h *Handler) interactiveToolHandler(toolName, mcpName string, inputSchema s
 			return errorResult(fmt.Sprintf("input too large: exceeds %d bytes", h.policy.MaxInputBytes)), nil
 		}
 
-		// A re-invocation carrying InputResponses skips input validation: the
-		// original arguments were already validated on the first round trip and
-		// the SDK echoes them back verbatim.
-		if input != nil && inputSchema != nil && (req.Params == nil || len(req.Params.InputResponses) == 0) {
-			if vr := schema.Validate(inputSchema, input); !vr.Valid {
+		// Every invocation is validated: a client controls inputResponses, so their presence proves nothing about the arguments.
+		if inputSchema != nil {
+			args := input
+			if args == nil {
+				args = json.RawMessage(`{}`)
+			}
+			if vr := schema.Validate(inputSchema, args); !vr.Valid {
 				msg := security.FirstValidationError(vr.Errors)
 				event.Outcome, event.Error = security.OutcomeInvalidInput, msg
 				return errorResult(fmt.Sprintf("validation error: %s", msg)), nil
@@ -102,6 +122,7 @@ func (h *Handler) interactiveToolHandler(toolName, mcpName string, inputSchema s
 		event.Reason = decision.Reason
 		if err != nil {
 			event.Outcome, event.Error = security.OutcomeAuthorizationError, err.Error()
+			h.logFailure(ctx, security.AccessKindTool, toolName, err)
 			return errorResult("authorization error"), nil //nolint:nilerr // fail-closed MCP error envelope
 		}
 		if !decision.Allowed {
@@ -112,7 +133,8 @@ func (h *Handler) interactiveToolHandler(toolName, mcpName string, inputSchema s
 		result, err := fn(ctx, req)
 		if err != nil {
 			event.Outcome, event.Error = security.OutcomeToolError, err.Error()
-			return errorResult(err.Error()), nil //nolint:nilerr // fail-closed MCP error envelope
+			h.logFailure(ctx, security.AccessKindTool, toolName, err)
+			return errorResult(publicMessage(err, "tool execution failed")), nil //nolint:nilerr // fail-closed MCP error envelope
 		}
 		if result == nil {
 			event.Outcome, event.Error = security.OutcomeToolError, "interactive tool returned no result"

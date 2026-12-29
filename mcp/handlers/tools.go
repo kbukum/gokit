@@ -82,6 +82,7 @@ func (h *Handler) makeToolHandler(toolName, mcpName string) sdkmcp.ToolHandler {
 		event.Reason = decision.Reason
 		if err != nil {
 			event.Outcome, event.Error = security.OutcomeAuthorizationError, err.Error()
+			h.logFailure(ctx, security.AccessKindTool, toolName, err)
 			return errorResult("authorization error"), nil //nolint:nilerr // fail-closed MCP error envelope
 		}
 		if !decision.Allowed {
@@ -101,9 +102,10 @@ func (h *Handler) makeToolHandler(toolName, mcpName string) sdkmcp.ToolHandler {
 				return errorResult(security.DeniedMessage(err.Error())), nil
 			}
 			event.Outcome, event.Error = security.OutcomeToolError, err.Error()
+			h.logFailure(ctx, security.AccessKindTool, toolName, err)
 			// MCP convention: tool execution errors surface as IsError content,
 			// not as transport-level errors.
-			return errorResult(err.Error()), nil //nolint:nilerr // fail-closed MCP error envelope
+			return errorResult(publicMessage(err, "tool execution failed")), nil //nolint:nilerr // fail-closed MCP error envelope
 		}
 
 		if result == nil {

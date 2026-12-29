@@ -27,7 +27,8 @@ func (h *Handler) wrapPromptHandler(entry PromptEntry) sdkmcp.PromptHandler {
 		res, err := entry.Handler(ctx, req)
 		if err != nil {
 			h.policy.AuditAccess(ctx, security.AccessAuditEvent{Kind: security.AccessKindPrompt, Target: name, Outcome: security.OutcomeToolError, Reason: err.Error()})
-			return nil, err
+			h.logFailure(ctx, security.AccessKindPrompt, name, err)
+			return nil, publicError(err, "prompt failed")
 		}
 		h.policy.AuditAccess(ctx, security.AccessAuditEvent{Kind: security.AccessKindPrompt, Target: name, Outcome: security.OutcomeSuccess, Reason: ""})
 		return res, nil
