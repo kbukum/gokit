@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/kbukum/gokit/logging"
+	"github.com/kbukum/gokit/security"
 	"github.com/kbukum/gokit/storage"
 )
 
@@ -107,7 +108,8 @@ func NewStorage(cfg *Config) (*Storage, error) {
 		accessKey: cfg.AccessKey,
 		secretKey: cfg.SecretKey,
 		httpClient: &http.Client{
-			Timeout: 5 * time.Minute,
+			Timeout:       5 * time.Minute,
+			CheckRedirect: security.SameOriginRedirect,
 		},
 	}, nil
 }

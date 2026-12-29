@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strings"
 
 	apperrors "github.com/kbukum/gokit/errors"
 	"github.com/kbukum/gokit/security"
@@ -83,26 +82,12 @@ func endpointRedirect(limit int) func(*http.Request, []*http.Request) error {
 }
 
 func sameOriginChain(req *http.Request, via []*http.Request) bool {
-	origin := originOf(via[0].URL)
 	for _, hop := range via[1:] {
-		if originOf(hop.URL) != origin {
+		if !security.SameOrigin(via[0].URL, hop.URL) {
 			return false
 		}
 	}
-	return originOf(req.URL) == origin
-}
-
-func originOf(u *url.URL) string {
-	port := u.Port()
-	if port == "" {
-		switch strings.ToLower(u.Scheme) {
-		case "https":
-			port = "443"
-		case "http":
-			port = "80"
-		}
-	}
-	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Hostname()) + ":" + port
+	return security.SameOrigin(via[0].URL, req.URL)
 }
 
 // redactURLError removes the query from a transport error's URL, so query values never reach error text or logs.

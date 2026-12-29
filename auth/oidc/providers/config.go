@@ -26,10 +26,11 @@ import (
 	"time"
 
 	"github.com/kbukum/gokit/auth/oidc"
+	"github.com/kbukum/gokit/security"
 )
 
-// DefaultHTTPClient is the default HTTP client used when GenericConfig.HTTPClient is nil.
-var DefaultHTTPClient = &http.Client{Timeout: 10 * time.Second}
+// DefaultHTTPClient is the default HTTP client used when GenericConfig.HTTPClient is nil. It refuses cross-origin redirects, so client secrets and tokens stay at the configured endpoint.
+var DefaultHTTPClient = &http.Client{Timeout: 10 * time.Second, CheckRedirect: security.SameOriginRedirect}
 
 // ProviderConfig holds common OAuth2 credentials for all providers.
 type ProviderConfig struct {

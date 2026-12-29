@@ -48,6 +48,24 @@ func newQdrantTestServer(t *testing.T, statuses []int, bodies []string) (*httpte
 	return server, &seen
 }
 
+func TestStoreRefusesCrossOriginRedirect(t *testing.T) {
+	t.Parallel()
+	other, seen := newQdrantTestServer(t, nil, nil)
+	defer other.Close()
+	origin := httptest.NewServer(http.RedirectHandler(other.URL, http.StatusTemporaryRedirect))
+	defer origin.Close()
+	store, err := NewStore(Config{URL: origin.URL, APIKey: "secret", Metric: vectorstore.MetricDot})
+	if err != nil {
+		t.Fatalf("NewStore: %v", err)
+	}
+	if err := store.Delete(context.Background(), "tenant_vectors", "1"); err == nil {
+		t.Fatal("cross-origin redirect must fail")
+	}
+	if len(*seen) != 0 {
+		t.Fatalf("other origin received %+v", *seen)
+	}
+}
+
 func TestEnsureCollectionCreatesMissingCollection(t *testing.T) {
 	t.Parallel()
 	server, seen := newQdrantTestServer(t, []int{http.StatusNotFound, http.StatusOK}, []string{"{}", "{}"})
