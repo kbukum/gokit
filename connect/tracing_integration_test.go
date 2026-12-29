@@ -104,6 +104,9 @@ func TestTracingTLSPropagation(t *testing.T) {
 					}
 				}, connectrpc.WithInterceptors(serverTrace, kitconnect.LoggingInterceptor(log), kitconnect.NormalizingInterceptor(log)))
 			server := traceTLSServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != procedure {
+					return // connection warm-up
+				}
 				defer close(completed)
 				if r.TLS == nil || r.TLS.Version != tls.VersionTLS13 {
 					t.Error("expected TLS 1.3")
@@ -116,13 +119,25 @@ func TestTracingTLSPropagation(t *testing.T) {
 			}))
 			httpClient := server.Client()
 			t.Cleanup(httpClient.CloseIdleConnections)
+			// Connect first: if the peer budget expires during the TLS handshake, the handler never runs.
+			warmUp, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL, http.NoBody)
+			if err != nil {
+				t.Fatal(err)
+			}
+			warmed, err := httpClient.Do(warmUp)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := warmed.Body.Close(); err != nil {
+				t.Fatal(err)
+			}
 			clientTrace, err := kitconnect.TracingInterceptor(kitconnect.TracingConfig{Tracer: gateway.Tracer("gateway")})
 			if err != nil {
 				t.Fatal(err)
 			}
 			peerBudget := time.Second
 			if outcome == "peer-timeout" {
-				peerBudget = 100 * time.Millisecond
+				peerBudget = 500 * time.Millisecond
 			}
 			timeout, err := client.UnaryTimeoutInterceptor(peerBudget)
 			if err != nil {
