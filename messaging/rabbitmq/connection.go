@@ -25,15 +25,21 @@ func dial(cfg Config) (*amqp.Connection, error) {
 	})
 }
 
-func queueName(cfg Config, topic string) string {
-	if cfg.QueueName != "" {
-		return cfg.QueueName
-	}
+// topicQueue is the per-topic queue used without a queue name or consumer group. Without an exchange the default
+// exchange routes by queue name, so publishers use it as the routing key.
+func topicQueue(cfg Config, topic string) string {
 	prefix := strings.Trim(cfg.QueuePrefix, ".")
 	if prefix == "" {
 		return routingKey(cfg, topic)
 	}
 	return prefix + "." + topic
+}
+
+func consumerQueue(cfg Config, topic string) string {
+	if cfg.QueueName != "" {
+		return cfg.QueueName
+	}
+	return topicQueue(cfg, topic)
 }
 
 func routingKey(cfg Config, topic string) string {

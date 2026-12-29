@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
+
+	amqp "github.com/rabbitmq/amqp091-go"
 
 	"github.com/kbukum/gokit/messaging"
 )
@@ -39,7 +42,12 @@ func NewConsumer(cfg Config, topic string) (*Consumer, error) {
 	if err := messaging.ValidateTopic(topic); err != nil {
 		return nil, err
 	}
-	return &Consumer{cfg: cfg, topic: topic, queue: queueName(cfg, topic), dial: defaultDialRabbit}, nil
+	queue := consumerQueue(cfg, topic)
+	// Without an exchange publishers route to the topic queue only, so another queue would never receive.
+	if cfg.Exchange == "" && queue != topicQueue(cfg, topic) {
+		return nil, fmt.Errorf("rabbitmq: queue_name and consumer groups need an exchange")
+	}
+	return &Consumer{cfg: cfg, topic: topic, queue: queue, dial: defaultDialRabbit}, nil
 }
 
 func (c *Consumer) ensureChannel() (rabbitChannel, error) {
@@ -65,7 +73,7 @@ func (c *Consumer) ensureChannel() (rabbitChannel, error) {
 	if err := declareExchange(ch, c.cfg); err != nil {
 		return nil, errors.Join(err, ch.Close(), conn.Close())
 	}
-	if _, err := ch.QueueDeclare(c.queue, c.cfg.QueueDurable, false, false, false, nil); err != nil {
+	if _, err := ch.QueueDeclare(c.queue, true, false, false, false, nil); err != nil {
 		return nil, errors.Join(fmt.Errorf("rabbitmq declare queue: %w", err), ch.Close(), conn.Close())
 	}
 	if err := bindQueue(ch, c.cfg, c.queue, routingKey(c.cfg, c.topic)); err != nil {
@@ -76,12 +84,17 @@ func (c *Consumer) ensureChannel() (rabbitChannel, error) {
 	return ch, nil
 }
 
-// Consume reads messages until ctx is canceled.
-func (c *Consumer) Consume(ctx context.Context, handler messaging.MessageHandler) error {
+// Consume handles messages until ctx is canceled or the channel fails, which reconnects on the next call.
+// A handled message is acknowledged. A failed one is requeued, so it is never dropped; a redelivery waits
+// RequeueDelay first. An error wrapping [messaging.ErrTerminal] rejects the message without requeue, which the
+// queue's dead-letter exchange receives if it has one. Handlers report their own errors.
+func (c *Consumer) Consume(ctx context.Context, handler messaging.MessageHandler) (err error) {
 	ch, err := c.ensureChannel()
 	if err != nil {
 		return err
 	}
+	// Closing the channel requeues whatever was delivered but not acknowledged.
+	defer func() { err = errors.Join(err, c.discard(ch)) }()
 	if c.cfg.PrefetchCount > 0 {
 		if qosErr := ch.Qos(c.cfg.PrefetchCount, 0, false); qosErr != nil {
 			return fmt.Errorf("rabbitmq qos: %w", qosErr)
@@ -106,18 +119,12 @@ func (c *Consumer) Consume(ctx context.Context, handler messaging.MessageHandler
 			Timestamp: delivery.Timestamp,
 			Headers:   headers,
 		}
-		if err := handler(ctx, domain); err != nil {
-			if !c.cfg.AutoAck {
-				if nackErr := delivery.Nack(false, false); nackErr != nil {
-					return errors.Join(err, fmt.Errorf("rabbitmq nack: %w", nackErr))
-				}
-			}
-			return err
+		handlerErr := handler(ctx, domain)
+		if c.cfg.AutoAck {
+			continue
 		}
-		if !c.cfg.AutoAck {
-			if err := delivery.Ack(false); err != nil {
-				return fmt.Errorf("rabbitmq ack: %w", err)
-			}
+		if err := c.settle(ctx, delivery, handlerErr); err != nil {
+			return err
 		}
 	}
 	if ctx.Err() != nil {
@@ -127,6 +134,55 @@ func (c *Consumer) Consume(ctx context.Context, handler messaging.MessageHandler
 		return messaging.ErrClosed
 	}
 	return fmt.Errorf("rabbitmq consume: %w", errDeliveriesClosed)
+}
+
+func (c *Consumer) settle(ctx context.Context, delivery amqp.Delivery, handlerErr error) error {
+	if handlerErr == nil {
+		if err := delivery.Ack(false); err != nil {
+			return fmt.Errorf("rabbitmq ack: %w", err)
+		}
+		return nil
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	requeue := !errors.Is(handlerErr, messaging.ErrTerminal)
+	if requeue && delivery.Redelivered {
+		timer := time.NewTimer(mustDuration(c.cfg.RequeueDelay))
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-timer.C:
+		}
+	}
+	if err := delivery.Nack(false, requeue); err != nil {
+		return errors.Join(handlerErr, fmt.Errorf("rabbitmq nack: %w", err))
+	}
+	return nil
+}
+
+// discard closes ch and its connection unless Close already did.
+func (c *Consumer) discard(ch rabbitChannel) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ch != ch {
+		return nil
+	}
+	return c.closeLocked()
+}
+
+func (c *Consumer) closeLocked() error {
+	var chErr, connErr error
+	if c.ch != nil {
+		chErr = closeQuietly(c.ch.Close())
+		c.ch = nil
+	}
+	if c.conn != nil {
+		connErr = closeQuietly(c.conn.Close())
+		c.conn = nil
+	}
+	return errors.Join(chErr, connErr)
 }
 
 // Topic returns the subscribed topic.
@@ -140,20 +196,7 @@ func (c *Consumer) Close() error {
 		return nil
 	}
 	c.closed = true
-	var chErr error
-	if c.ch != nil {
-		chErr = c.ch.Close()
-		c.ch = nil
-	}
-	var connErr error
-	if c.conn != nil {
-		connErr = c.conn.Close()
-		c.conn = nil
-	}
-	if chErr != nil {
-		return chErr
-	}
-	return connErr
+	return c.closeLocked()
 }
 
 func (c *Consumer) isClosed() bool {

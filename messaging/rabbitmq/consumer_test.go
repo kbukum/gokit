@@ -107,13 +107,14 @@ func TestConsumerNacksHandlerErrorAndMapsConsumeErrors(t *testing.T) {
 	acks := &fakeAcknowledger{}
 	deliveries := make(chan amqp.Delivery, 1)
 	deliveries <- amqp.Delivery{Acknowledger: acks, DeliveryTag: 1, Body: []byte("payload")}
+	close(deliveries)
 	ch := &fakeRabbitChannel{deliveries: deliveries}
 	handlerErr := errors.New("handler failed")
 	c := &Consumer{ch: ch, topic: "orders", queue: "orders"}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if err := c.Consume(ctx, func(context.Context, messaging.Message) error { return handlerErr }); !errors.Is(err, handlerErr) {
-		t.Fatalf("handler error = %v", err)
+	if err := c.Consume(ctx, func(context.Context, messaging.Message) error { return handlerErr }); !errors.Is(err, errDeliveriesClosed) {
+		t.Fatalf("consume after handler error = %v", err)
 	}
 	if acks.nacked != 1 {
 		t.Fatalf("nacks=%d, want 1", acks.nacked)
@@ -164,7 +165,7 @@ func FuzzRoutingKeyAndQueueName(f *testing.F) {
 		if strings.Trim(rkPrefix, ".") == "" && route != topic {
 			t.Fatalf("route = %q, want topic", route)
 		}
-		queue := queueName(cfg, topic)
+		queue := topicQueue(cfg, topic)
 		if strings.Trim(qPrefix, ".") == "" && queue != route {
 			t.Fatalf("queue = %q, want route %q", queue, route)
 		}

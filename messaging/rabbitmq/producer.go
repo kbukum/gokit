@@ -137,43 +137,60 @@ func (p *Producer) publish(ctx context.Context, topic string, data []byte, heade
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	ch, err := p.ensureChannelLocked()
-	if err != nil {
-		return err
-	}
 	table := amqp.Table{}
 	contentType := headers["content-type"]
 	for key, value := range headers {
 		table[key] = value
-	}
-	queue := queueName(p.cfg, topic)
-	if _, ok := p.declared[queue]; !ok {
-		if _, err := ch.QueueDeclare(queue, p.cfg.QueueDurable, false, false, false, nil); err != nil {
-			return fmt.Errorf("rabbitmq declare queue: %w", err)
-		}
-		if err := bindQueue(ch, p.cfg, queue, routingKey(p.cfg, topic)); err != nil {
-			return err
-		}
-		p.declared[queue] = struct{}{}
 	}
 	publishing := amqp.Publishing{
 		ContentType: contentType,
 		Body:        data,
 		Timestamp:   time.Now().UTC(),
 		Headers:     table,
+		// Queues are durable, so persistent messages survive a broker restart.
+		DeliveryMode: amqp.Persistent,
 	}
-	return p.publishWithRetry(ctx, ch, topic, publishing)
+	return p.publishWithRetry(ctx, topic, publishing)
 }
 
-func (p *Producer) publishWithRetry(ctx context.Context, ch rabbitChannel, topic string, publishing amqp.Publishing) error {
+// publishOnce publishes on the cached channel. With an exchange, consumers own the queues; without one, the topic queue
+// is declared so the default exchange can route to it.
+func (p *Producer) publishOnce(ctx context.Context, topic string, publishing amqp.Publishing) error {
+	ch, err := p.ensureChannelLocked()
+	if err != nil {
+		return err
+	}
+	key := routingKey(p.cfg, topic)
+	if p.cfg.Exchange == "" {
+		key = topicQueue(p.cfg, topic)
+		if _, ok := p.declared[key]; !ok {
+			if _, err := ch.QueueDeclare(key, true, false, false, false, nil); err != nil {
+				return fmt.Errorf("rabbitmq declare queue: %w", err)
+			}
+			p.declared[key] = struct{}{}
+		}
+	}
+	publishCtx := ctx
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		publishCtx, cancel = context.WithTimeout(ctx, mustDuration(p.cfg.PublishTimeout))
+		defer cancel()
+	}
+	if err := ch.Publish(publishCtx, p.cfg.Exchange, key, publishing); err != nil {
+		return fmt.Errorf("rabbitmq publish: %w", err)
+	}
+	return nil
+}
+
+func (p *Producer) publishWithRetry(ctx context.Context, topic string, publishing amqp.Publishing) error {
 	retryCfg := resilience.RetryConfig{
 		MaxAttempts:    p.retryAttempts,
 		InitialBackoff: p.retryBackoff,
 		MaxBackoff:     time.Duration(p.retryAttempts) * p.retryBackoff,
 		Strategy:       resilience.LinearBackoff,
 		Jitter:         0,
-		RetryIf: func(error) bool {
-			return ctx.Err() == nil
+		RetryIf: func(err error) bool {
+			return ctx.Err() == nil && !errors.Is(err, errUnroutable) && !errors.Is(err, messaging.ErrClosed)
 		},
 	}
 	if retryCfg.InitialBackoff <= 0 {
@@ -182,17 +199,12 @@ func (p *Producer) publishWithRetry(ctx context.Context, ch rabbitChannel, topic
 	}
 
 	err := resilience.RetryFunc(ctx, retryCfg, func() error {
-		publishCtx := ctx
-		cancel := func() {}
-		if _, ok := ctx.Deadline(); !ok {
-			publishCtx, cancel = context.WithTimeout(ctx, mustDuration(p.cfg.PublishTimeout))
+		err := p.publishOnce(ctx, topic, publishing)
+		if err != nil {
+			// A failed channel stays failed, so the next attempt reconnects and redeclares.
+			return errors.Join(err, p.discardLocked())
 		}
-		err := ch.PublishWithContext(publishCtx, p.cfg.Exchange, routingKey(p.cfg, topic), false, false, publishing)
-		cancel()
-		if err == nil {
-			return nil
-		}
-		return fmt.Errorf("rabbitmq publish: %w", err)
+		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("rabbitmq publish after %d attempts: %w", p.retryAttempts, err)
@@ -200,7 +212,29 @@ func (p *Producer) publishWithRetry(ctx context.Context, ch rabbitChannel, topic
 	return nil
 }
 
-// Flush is a no-op for RabbitMQ because PublishWithContext confirms handoff to the client.
+func (p *Producer) discardLocked() error {
+	var chErr, connErr error
+	if p.ch != nil {
+		chErr = closeQuietly(p.ch.Close())
+		p.ch = nil
+	}
+	if p.conn != nil {
+		connErr = closeQuietly(p.conn.Close())
+		p.conn = nil
+	}
+	clear(p.declared)
+	return errors.Join(chErr, connErr)
+}
+
+// closeQuietly ignores closing what the broker already closed.
+func closeQuietly(err error) error {
+	if errors.Is(err, amqp.ErrClosed) {
+		return nil
+	}
+	return err
+}
+
+// Flush only reports ctx: every publish already waits for the broker's confirmation.
 func (p *Producer) Flush(ctx context.Context) error { return ctx.Err() }
 
 // Close closes the channel and connection.
@@ -211,20 +245,7 @@ func (p *Producer) Close() error {
 		return nil
 	}
 	p.closed = true
-	var chErr error
-	if p.ch != nil {
-		chErr = p.ch.Close()
-		p.ch = nil
-	}
-	var connErr error
-	if p.conn != nil {
-		connErr = p.conn.Close()
-		p.conn = nil
-	}
-	if chErr != nil {
-		return chErr
-	}
-	return connErr
+	return p.discardLocked()
 }
 
 func headersWithMessageKey(headers map[string]string, key string) map[string]string {

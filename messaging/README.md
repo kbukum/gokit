@@ -181,6 +181,10 @@ err = producer.Send(ctx, messaging.Message{
 
 Opt-in RabbitMQ adapter using `github.com/rabbitmq/amqp091-go`, with typed connection, exchange, queue, acknowledgement, prefetch, timeout, and TLS settings.
 
+- **Publishing** is mandatory and waits for the broker's confirmation, so an unroutable or unconfirmed message is an error. A failed channel is replaced on the next publish.
+- **Queues** are durable and messages persistent. Without an exchange, each topic has one queue (`queue_prefix.topic`) that publishers and consumers share. With an exchange, consumers declare and bind their own queues (`queue_name`, or `group.topic` for a consumer group), so declare them before publishing. Queue names and groups need an exchange.
+- **Consuming** acknowledges handled messages and requeues failed ones, waiting `requeue_delay` before requeueing a redelivery. `messaging.ErrTerminal` rejects without requeue; configure a dead-letter exchange or wrap the handler with retry and dead-letter middleware.
+
 ```go
 import (
 	"os"
