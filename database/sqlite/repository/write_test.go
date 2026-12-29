@@ -88,7 +88,7 @@ func TestWriteRepository_InheritsRead(t *testing.T) {
 
 	params := query.Params{}
 	params.AddCondition("age", query.OpEq, "30")
-	results, err := repo.List(ctx, params, query.Config{})
+	results, err := repo.List(ctx, params, query.Config{AllowedFilters: []string{"age"}})
 	if err != nil {
 		t.Fatalf("List failed: %v", err)
 	}

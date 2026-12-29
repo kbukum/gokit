@@ -147,6 +147,8 @@ Backend selection is registry-driven, and each adapter owns its driver.
 
 `repository.List` and `query.ApplyToGorm` always paginate. Zero and negative page sizes use the configured default (20 normally); oversized values clamp to the configured maximum, never above 100. Page numbers below one become one. There is no unbounded list mode. Empty offset pages contain `data: []`, and `totalPages` is at least one. Facets return an error if they exceed their distinct-value limit, rather than silently truncating.
 
+Request fields are deny-by-default: only fields in `Config.AllowedFilters` filter and only fields in `AllowedSortFields` sort.
+
 Use `repository.ListCursor` or `query.ApplyCursorToGorm` for frequently changing lists. The server supplies `CursorConfig`: an immutable, non-null sort field, the model's single primary key as a tie-breaker, and a scope identifying the resource, tenant and hidden base-query restrictions. Cursors bind the filter, search, scope and ordering; changing them requires a fresh traversal. Cursor paging is forward-only and omits `nextCursor` at the end. It is not a snapshot: inserts behind an already-consumed position are not replayed.
 
 Ordering supports strings, signed and unsigned integers (including named scalar types), `time.Time` and `uuid.UUID`. Pointer fields, nullable SQL wrappers, custom SQL valuers/scanners and GORM serializers are rejected before querying, even when a column is declared `NOT NULL`.

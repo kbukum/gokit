@@ -8,13 +8,13 @@ import "regexp"
 // Anything containing whitespace, quotes, or SQL metacharacters is rejected.
 var safeIdentifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$`)
 
-// isSafeIdentifier reports whether field is a syntactically safe SQL identifier.
+// IsSafeIdentifier reports whether field is a syntactically safe SQL identifier.
 //
 // Column and table names cannot be passed as bound parameters,
 // so they are interpolated into query fragments directly.
 // Every such interpolation is gated on this whitelist
 // so a caller-supplied field can never inject SQL;
 // Clauses with an unsafe identifier return an error rather than broadening the query.
-func isSafeIdentifier(field string) bool {
+func IsSafeIdentifier(field string) bool {
 	return safeIdentifier.MatchString(field)
 }

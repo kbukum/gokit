@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **database**: list every filterable field in `AllowedFilters`; an empty list now rejects all filter conditions.
 - **httpclient, vectorstore/qdrant, storage/supabase, auth/oidc**: cross-origin redirects now fail instead of being followed.
 - **server**: proxies are not trusted by default; set `Config.TrustedProxies` to read forwarded client IPs. `allow_credentials` with `"*"` or no origins fails validation.
 - **tool**: `Registry.Call` applies the tool's `WithToolPolicy` policy to the invocation itself, after schema validation, authorization and approval; callers that wrapped `Call` with `PolicyFor` must stop. `Call` takes `WithFallbackPolicy` and `WithAttemptTimeout` options.
@@ -167,6 +168,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Security
 
+- **database**: an empty `query.Config.AllowedFilters` allows no field instead of every column, and `FindOneBy` rejects unsafe column names, which allowed SQL injection.
 - **httpclient, vectorstore/qdrant, storage/supabase, auth/oidc**: default clients refuse cross-origin redirects, so API key headers, client secrets and request bodies stay at the configured origin. `security.SameOriginRedirect` is the shared policy.
 - **server**: CORS no longer echoes any origin with credentials, and responses send `Vary: Origin`. Gin no longer trusts every proxy, so forwarded headers cannot spoof the client IP used by rate limiting.
 - **git**: CLI-backed operations reject revisions, targets and specs that start with `-` and pass them after `--end-of-options`, so a ref such as `--exec=…` or `--output=…` can no longer run commands or write files. `Grep` passes the pattern with `-e`.

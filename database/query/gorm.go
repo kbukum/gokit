@@ -84,7 +84,7 @@ func applySearch(db *gorm.DB, search string, fields []string) *gorm.DB {
 	conds := make([]string, 0, len(fields))
 	args := make([]any, 0, len(fields))
 	for _, f := range fields {
-		if !isSafeIdentifier(f) {
+		if !IsSafeIdentifier(f) {
 			return invalidQuery(db, "search", "invalid search field")
 		}
 		conds = append(conds, fmt.Sprintf("LOWER(%s) LIKE ?", f))
@@ -98,7 +98,7 @@ func applySearch(db *gorm.DB, search string, fields []string) *gorm.DB {
 
 func applyCondition(db *gorm.DB, cond Condition, config Config) *gorm.DB {
 	field := config.ResolveField(cond.Field)
-	if !isSafeIdentifier(field) || !cond.Operator.IsValid() || !isFieldAllowed(cond.Field, config.AllowedFilters) {
+	if !IsSafeIdentifier(field) || !cond.Operator.IsValid() || !isFieldAllowed(cond.Field, config.AllowedFilters) {
 		return invalidQuery(db, "filter", "invalid filter field or operator")
 	}
 
@@ -160,7 +160,7 @@ func applySort(db *gorm.DB, sortBy, sortOrder string, config Config) *gorm.DB {
 				continue
 			}
 			col := config.ResolveField(sortBy)
-			if !isSafeIdentifier(col) {
+			if !IsSafeIdentifier(col) {
 				return invalidQuery(db, "sort", "invalid sort field")
 			}
 			order := col
@@ -209,7 +209,7 @@ func ComputeFacetsWithFilters(
 
 	for _, field := range facetFields {
 		col := config.ResolveField(field)
-		if !isSafeIdentifier(col) {
+		if !IsSafeIdentifier(col) {
 			return nil, apperrors.InvalidInput("facets", "invalid facet field")
 		}
 		facetKey := config.ResolveFacetLabel(field)

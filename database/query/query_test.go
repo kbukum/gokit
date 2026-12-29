@@ -643,8 +643,8 @@ func TestParseFilterString_MalformedAndDisallowed(t *testing.T) {
 
 func TestIsFieldAllowed(t *testing.T) {
 	t.Parallel()
-	if !isFieldAllowed("anything", nil) {
-		t.Fatal("empty allow-list should permit all")
+	if isFieldAllowed("anything", nil) {
+		t.Fatal("empty allow-list should permit nothing")
 	}
 	if isFieldAllowed("x", []string{"y"}) {
 		t.Fatal("field not in allow-list should be rejected")

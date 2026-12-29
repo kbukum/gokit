@@ -2,6 +2,7 @@ package query
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -153,16 +154,9 @@ func unescapeValue(s string) string {
 	return result.String()
 }
 
+// isFieldAllowed reports whether field is in the allow-list. An empty list allows nothing.
 func isFieldAllowed(field string, allowed []string) bool {
-	if len(allowed) == 0 {
-		return true
-	}
-	for _, f := range allowed {
-		if f == field {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(allowed, field)
 }
 
 func intOrDefault(s string, def int) int {

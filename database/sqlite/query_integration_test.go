@@ -200,7 +200,7 @@ func TestApplyCondition_AllOperators(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var out []widget
-			q := query.ApplyConditions(db.Model(&widget{}), []query.Condition{tc.cond}, query.Config{})
+			q := query.ApplyConditions(db.Model(&widget{}), []query.Condition{tc.cond}, query.Config{AllowedFilters: []string{tc.cond.Field}})
 			if err := q.Find(&out).Error; err != nil {
 				t.Fatalf("find: %v", err)
 			}
@@ -215,7 +215,7 @@ func TestApplyCondition_NullOperator(t *testing.T) {
 	t.Parallel()
 	db := newQueryTestDB(t)
 	var out []widget
-	q := query.ApplyConditions(db.Model(&widget{}), []query.Condition{{Field: "name", Operator: query.OpNull}}, query.Config{})
+	q := query.ApplyConditions(db.Model(&widget{}), []query.Condition{{Field: "name", Operator: query.OpNull}}, query.Config{AllowedFilters: []string{"name"}})
 	if err := q.Find(&out).Error; err != nil {
 		t.Fatalf("find: %v", err)
 	}
@@ -229,7 +229,7 @@ func TestApplyCondition_UnsafeFieldFailsClosed(t *testing.T) {
 	db := newQueryTestDB(t)
 	malicious := query.Condition{Field: "price); DROP TABLE widgets;--", Operator: query.OpEq, Value: "10"}
 	var out []widget
-	q := query.ApplyConditions(db.Model(&widget{}), []query.Condition{malicious}, query.Config{})
+	q := query.ApplyConditions(db.Model(&widget{}), []query.Condition{malicious}, query.Config{AllowedFilters: []string{malicious.Field}})
 	if err := q.Find(&out).Error; err == nil {
 		t.Fatal("unsafe filter must return an error")
 	}
