@@ -198,20 +198,38 @@ func TestVerifySignatureRoundTrips(t *testing.T) {
 		if err != nil {
 			t.Fatalf("keygen: %v", err)
 		}
-		sum := sha256.Sum256([]byte(input))
-		sig, err := ecdsa.SignASN1(rand.Reader, key, sum[:])
-		if err != nil {
-			t.Fatalf("sign: %v", err)
+		// JWS carries ECDSA signatures as fixed-width R || S (RFC 7518 §3.4), not ASN.1.
+		sign := func(signer *ecdsa.PrivateKey, message string) string {
+			sum := sha256.Sum256([]byte(message))
+			r, s, signErr := ecdsa.Sign(rand.Reader, signer, sum[:])
+			if signErr != nil {
+				t.Fatalf("sign: %v", signErr)
+			}
+			size := (signer.Curve.Params().BitSize + 7) / 8
+			sig := append(r.FillBytes(make([]byte, size)), s.FillBytes(make([]byte, size))...)
+			return input + "." + base64.RawURLEncoding.EncodeToString(sig)
 		}
-		token := input + "." + base64.RawURLEncoding.EncodeToString(sig)
+		token := sign(key, input)
 		if err := verifySignature(token, "ES256", &key.PublicKey); err != nil {
 			t.Fatalf("verify ES256: %v", err)
 		}
-		badSum := sha256.Sum256([]byte("other"))
-		badSig, _ := ecdsa.SignASN1(rand.Reader, key, badSum[:])
-		badToken := input + "." + base64.RawURLEncoding.EncodeToString(badSig)
-		if err := verifySignature(badToken, "ES256", &key.PublicKey); err == nil {
+		if err := verifySignature(sign(key, "other"), "ES256", &key.PublicKey); err == nil {
 			t.Fatal("expected ES256 verification failure")
+		}
+		sum := sha256.Sum256([]byte(input))
+		asn1, err := ecdsa.SignASN1(rand.Reader, key, sum[:])
+		if err != nil {
+			t.Fatalf("sign: %v", err)
+		}
+		if err := verifySignature(input+"."+base64.RawURLEncoding.EncodeToString(asn1), "ES256", &key.PublicKey); err == nil {
+			t.Fatal("an ASN.1 signature is not a JWS signature")
+		}
+		p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+		if err != nil {
+			t.Fatalf("keygen: %v", err)
+		}
+		if err := verifySignature(sign(p384, input), "ES256", &p384.PublicKey); err == nil {
+			t.Fatal("ES256 requires a P-256 key")
 		}
 		if err := verifySignature(token, "ES256", "not-a-key"); err == nil {
 			t.Fatal("expected ECDSA key type error")

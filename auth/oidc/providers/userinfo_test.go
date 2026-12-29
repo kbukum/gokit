@@ -276,10 +276,8 @@ func TestResponsePath(t *testing.T) {
 func TestNumericSubjectFallback(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{
-			"id":   42, // numeric, not string
-			"name": "Octocat",
-		})
+		// A float64 round trip would render this GitHub-sized ID as 1.23456789e+08.
+		_, _ = w.Write([]byte(`{"id":123456789,"name":"Octocat"}`))
 	}))
 	defer server.Close()
 
@@ -294,8 +292,17 @@ func TestNumericSubjectFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if user.Subject != "42" {
-		t.Errorf("Subject = %q, want '42' (converted from numeric)", user.Subject)
+	if user.Subject != "123456789" {
+		t.Errorf("Subject = %q, want '123456789' (converted from numeric)", user.Subject)
+	}
+}
+
+func TestSubjectRejectsNonIdentifierValues(t *testing.T) {
+	p := NewGeneric(GenericConfig{ProviderName: "odd", UserInfo: UserInfoMapper{SubjectKey: "id"}})
+	for _, raw := range []map[string]any{{"id": nil}, {"id": true}, {"id": 1.5}, {"id": map[string]any{}}} {
+		if info, err := p.mapUserInfo(raw); err == nil {
+			t.Errorf("%v: subject %q, want error", raw, info.Subject)
+		}
 	}
 }
 

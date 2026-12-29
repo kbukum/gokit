@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **auth/oidc**: GitHub and other numeric user IDs are exact integers (`123456789`) instead of float notation (`1.23456789e+08`). Migrate stored subjects by parsing the old value as a float and formatting it as an integer; values below 2^53 convert exactly. Non-integer IDs are an error.
 - **encryption**: `NewService`, `NewChaCha20` and `New` require a passphrase of at least 15 bytes. Re-encrypt data sealed with a shorter one before upgrading.
 - **authz**: invalid policies fail `NewEngine`; deny policies with missing attributes now deny.
 - **mcp**: handler error text no longer reaches clients; return an `AppError` whose message is safe to show.
@@ -171,6 +172,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Security
 
+- **auth/oidc**: ES256 tokens are verified as JWS `R || S` signatures on P-256 keys; valid ES256 ID tokens were always rejected before.
 - **storage**: `ContentAddressableStorage` accepts only the exact lowercase hex digest of its hasher, so a "hash" such as `../x` can no longer read, delete or sign other objects.
 - **encryption**: passphrases shorter than 15 bytes, including the empty string, are refused.
 - **authz**: `NewEngine` rejects mistyped or incomplete policies, and deny policies apply when an attribute they test is missing instead of being skipped.

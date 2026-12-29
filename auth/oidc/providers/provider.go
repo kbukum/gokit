@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -157,12 +158,18 @@ func (p *GenericProvider) UserInfo(ctx context.Context, accessToken string) (*oi
 	// so it neither substitutes the token nor leaks as a literal query value.
 	reqURL := stripAccessTokenPlaceholder(p.cfg.UserInfoEndpoint)
 
-	var raw map[string]any
+	var body json.RawMessage
 	if err := FetchJSON(ctx, FetchRequest{
 		Client:      p.cfg.HTTPClient,
 		Endpoint:    reqURL,
 		AccessToken: accessToken,
-	}, &raw); err != nil {
+	}, &body); err != nil {
+		return nil, fmt.Errorf("%s userinfo: %w", p.cfg.ProviderName, err)
+	}
+	var raw map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	if err := decoder.Decode(&raw); err != nil {
 		return nil, fmt.Errorf("%s userinfo: %w", p.cfg.ProviderName, err)
 	}
 
@@ -233,12 +240,12 @@ func (p *GenericProvider) mapUserInfo(raw map[string]any) (*oidc.UserInfo, error
 	info := &oidc.UserInfo{Raw: rawJSON}
 
 	if m.SubjectKey != "" {
-		info.Subject = StrVal(data, m.SubjectKey)
-		// Fall back to numeric/non-string ID conversion
-		if info.Subject == "" {
-			if v, ok := data[m.SubjectKey]; ok {
-				info.Subject = fmt.Sprintf("%v", v)
+		if v, ok := data[m.SubjectKey]; ok {
+			subject, err := subjectString(v)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", p.cfg.ProviderName, err)
 			}
+			info.Subject = subject
 		}
 	}
 	if m.EmailKey != "" {
@@ -264,6 +271,19 @@ func (p *GenericProvider) mapUserInfo(raw map[string]any) (*oidc.UserInfo, error
 	}
 
 	return info, nil
+}
+
+// subjectString accepts a string or an exact integer ID. Numbers are decoded as [json.Number], so large IDs keep every digit.
+func subjectString(value any) (string, error) {
+	switch v := value.(type) {
+	case string:
+		return v, nil
+	case json.Number:
+		if !strings.ContainsAny(v.String(), ".eE") {
+			return v.String(), nil
+		}
+	}
+	return "", fmt.Errorf("unsupported user ID %v", value)
 }
 
 // Compile-time checks.
