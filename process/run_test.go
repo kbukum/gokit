@@ -143,6 +143,24 @@ func TestRunEnvOverridesInheritedDuplicate(t *testing.T) {
 	}
 }
 
+func TestRunUnsetEnvRemovesInheritedVariablesBeforeOverrides(t *testing.T) {
+	t.Setenv("GOKIT_PROCESS_DROPPED", "inherited")
+	t.Setenv("GOKIT_PROCESS_RESET", "inherited")
+
+	result, err := process.Run(context.Background(), process.Command{
+		Binary:   "sh",
+		Args:     []string{"-c", "echo ${GOKIT_PROCESS_DROPPED:-unset}:${GOKIT_PROCESS_RESET:-unset}"},
+		UnsetEnv: []string{"GOKIT_PROCESS_DROPPED", "GOKIT_PROCESS_RESET"},
+		Env:      map[string]string{"GOKIT_PROCESS_RESET": "explicit"},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := strings.TrimSpace(string(result.Stdout)); got != "unset:explicit" {
+		t.Fatalf("stdout = %q, want unset:explicit", got)
+	}
+}
+
 func TestRunEmptyEnvPolicy(t *testing.T) {
 	t.Setenv("GOKIT_PROCESS_SECRET", "hidden")
 

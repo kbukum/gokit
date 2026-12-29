@@ -49,7 +49,7 @@ func Stream(ctx context.Context, cmd Command, emit func(StreamChunk)) (*Result, 
 	err := startWithETXTBSYRetry(func() error {
 		c = exec.CommandContext(ctx, cmd.Binary, cmd.Args...) //nolint:gosec // dynamic args are the purpose of this package
 		c.Dir = cmd.Dir
-		c.Env = mergeEnv(cmd.Env, cmd.EnvPolicy)
+		c.Env = mergeEnv(cmd)
 		applyInput(c, cmd)
 		applyLifecycle(c, policy)
 

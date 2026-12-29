@@ -171,7 +171,7 @@ func startPersistent(ctx context.Context, cmd Command, cfg PersistentConfig, acq
 	startErr := startWithETXTBSYRetry(func() error {
 		c = exec.CommandContext(spawnCtx, cmd.Binary, cmd.Args...) //nolint:gosec // dynamic args are the purpose of this package
 		c.Dir = cmd.Dir
-		c.Env = mergeEnv(cmd.Env, cmd.EnvPolicy)
+		c.Env = mergeEnv(cmd)
 		applyInput(c, cmd)
 		if cfg.Lifecycle.IsolateProcessGroup {
 			configureSysProcAttr(c)

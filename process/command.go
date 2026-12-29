@@ -30,6 +30,9 @@ type Command struct {
 	Env map[string]string
 	// EnvPolicy selects the base environment: inherit the parent (default) or start empty.
 	EnvPolicy EnvPolicy
+	// UnsetEnv names inherited variables the child must not receive. Env is applied
+	// afterwards, so an entry in both is set to the Env value.
+	UnsetEnv []string
 	// Stdin provides input to the process. May be nil. When set it takes precedence
 	// over Input and is fed to the child, then closed.
 	Stdin io.Reader

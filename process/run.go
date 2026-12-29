@@ -37,7 +37,7 @@ func Run(ctx context.Context, cmd Command) (*Result, error) {
 	newCmd := func() *exec.Cmd {
 		c := exec.CommandContext(ctx, cmd.Binary, cmd.Args...) //nolint:gosec // dynamic args are the purpose of this package
 		c.Dir = cmd.Dir
-		c.Env = mergeEnv(cmd.Env, cmd.EnvPolicy)
+		c.Env = mergeEnv(cmd)
 		applyInput(c, cmd)
 		if cmd.IO == IOInherited {
 			c.Stdout = os.Stdout
@@ -120,26 +120,29 @@ func applyLifecycle(c *exec.Cmd, policy LifecyclePolicy) {
 	}
 }
 
-// mergeEnv prepares the process environment from the command's Env map and EnvPolicy.
+// mergeEnv prepares the process environment from the command's Env, UnsetEnv and EnvPolicy.
 // A nil result inherits the parent environment unchanged; a non-nil (possibly empty) result
 // is passed to exec verbatim, so EnvEmpty always yields a non-nil slice. When inheriting,
 // Env entries are merged onto the parent by key so each variable appears exactly once and
 // the explicit override always wins — appending duplicates would let a child select the
 // inherited value instead, contrary to the documented override semantics.
-func mergeEnv(extra map[string]string, policy EnvPolicy) []string {
-	if policy == EnvEmpty {
-		return envSlice(extra) // non-nil, even when empty: start from an empty environment
+func mergeEnv(cmd Command) []string {
+	if cmd.EnvPolicy == EnvEmpty {
+		return envSlice(cmd.Env) // non-nil, even when empty: start from an empty environment
 	}
-	if len(extra) == 0 {
+	if len(cmd.Env) == 0 && len(cmd.UnsetEnv) == 0 {
 		return nil // inherit parent env unchanged
 	}
-	merged := make(map[string]string, len(extra))
+	merged := make(map[string]string, len(cmd.Env))
 	for _, kv := range os.Environ() {
 		if i := strings.IndexByte(kv, '='); i >= 0 {
 			merged[kv[:i]] = kv[i+1:]
 		}
 	}
-	for k, v := range extra {
+	for _, k := range cmd.UnsetEnv {
+		delete(merged, k)
+	}
+	for k, v := range cmd.Env {
 		merged[k] = v
 	}
 	return envSlice(merged)

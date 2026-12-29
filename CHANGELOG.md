@@ -30,6 +30,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - **httpclient**: `Config.MaxConnsPerHost` caps connections per host, separate from the endpoint policy. The README lists every call budget.
 - **tooling**: `make consumer-check CONSUMER=<dir>` builds and vets a consumer module against this checkout.
 - **tooling**: `make fuzz`, `make fuzz-plan`, `make vuln`, `make licenses`, `make tidy-check` and `make actionlint` run the same checks as CI.
+- **process**: `Command.UnsetEnv` removes named variables from the inherited environment.
 - **tooling**: `make tools` installs the pinned repository tools into `.tools/`, and `make hooks` installs Git hooks that lint and scan staged changes and test affected modules before a push. `make quality` checks Markdown (lint plus offline links and anchors), workflows (actionlint and zizmor), secrets across history, the agent guard hook, the CI scripts and the tool dependencies; CI runs it on every change in the `Repository checks` job, which `CI Status` requires. `make mutation` mutation-tests security-relevant code, on a weekly schedule in CI.
 - **connect**: `HeaderInterceptor` sets a fixed header, such as a service key, on every unary and streaming client call and replaces a caller's value.
 - **resilience**: `ConcurrencyLimit` bounds concurrent work overall and per key without waiting; a slot is taken first and bound to its key once known, such as after authentication.
@@ -181,6 +182,8 @@ Defaults and rules that change what an existing app sees without a compile error
 - **fs**: harden ZIP and tar extraction path validation.
 - **logging**: replace duplicate scoped attributes and preserve valid trace identifiers during masking.
 - **workload**: `ParseMemory` and `ParseCPU` reject values that overflow `int64`, and `ParseCPU` rejects negative, `NaN` and infinite values instead of returning a wrong number.
+- **git/cli**: git acts on the backend's repository even when the process inherits `GIT_DIR`, `GIT_INDEX_FILE` or other repository variables, as inside a Git hook.
+- **tooling**: Git hooks and `make` targets no longer pass repository variables to tests and tools, so test fixtures cannot rewrite the repository that runs the hook.
 - **bootstrap**: prevent readiness races during shutdown and preserve cancellation during startup and operator tasks.
 - **bootstrap**: protect reserved routes from fallback handling and isolate admin tests from ambient proxies.
 - **server**: close idle pre-request connections during drain and return safe errors when response encoding fails.
