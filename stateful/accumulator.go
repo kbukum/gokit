@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -14,18 +16,21 @@ import (
 // released resources without rejecting later use.
 var ErrAccumulatorClosed = errors.New("stateful: accumulator closed")
 
+// ErrFlushFailed reports that the flush handler rejected values an automatic flush, expiry or close tried to
+// deliver. The values stay in the accumulator and are delivered again, so callers must not append them a second time.
+var ErrFlushFailed = errors.New("stateful: flush failed")
+
 // Accumulator accumulates values of type V with configurable flushing.
 // Thread-safe for concurrent Append operations.
 //
 // After Close, the accumulator enforces a closed-state contract: mutating
 // operations (Append, Flush, Touch) return [ErrAccumulatorClosed] and never
-// touch the released store. Close holds the accumulator lock across the
-// underlying store close and mutating operations take that same lock, so no
+// touch the released store. Close holds the accumulator lock across delivery
+// and store close and mutating operations take that same lock, so no
 // mutating operation crosses the shutdown boundary and a concurrent second
-// Close blocks until the first completes and then returns the same error. Read
-// operations (Size, Measure, IsExpired) are lock-free and best-effort: after
-// Close they observe whatever the closed store reports (typically empty) rather
-// than failing.
+// Close blocks until the first completes. Read operations (Size, Measure,
+// IsExpired) are lock-free and best-effort: after Close they observe whatever
+// the closed store reports (typically empty) rather than failing.
 type Accumulator[V any] struct {
 	store     Store[V]
 	config    Config[V]
@@ -35,6 +40,8 @@ type Accumulator[V any] struct {
 	closed    bool
 	closeErr  error
 	mu        sync.RWMutex
+	// retained holds values an automatic delivery failed for; written under mu.
+	retained atomic.Pointer[[]V]
 }
 
 // NewAccumulator creates a new accumulator with the given store and configuration.
@@ -103,8 +110,8 @@ func (a *Accumulator[V]) Append(ctx context.Context, value V) error {
 	return a.checkAndFlushLocked(ctx)
 }
 
-// Flush manually flushes the accumulator, returning all values. This bypasses trigger checks
-// and rate limiting.
+// Flush returns every value and, when OnFlush is set, delivers them to it. This bypasses trigger checks and rate
+// limiting. The caller owns the returned values, also when OnFlush fails.
 func (a *Accumulator[V]) Flush(ctx context.Context) ([]V, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -112,16 +119,13 @@ func (a *Accumulator[V]) Flush(ctx context.Context) ([]V, error) {
 		return nil, ErrAccumulatorClosed
 	}
 
-	values, err := a.store.Flush(ctx)
+	values, err := a.drainLocked(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("accumulator flush: %w", err)
 	}
 
-	a.lastFlush = time.Now()
-
 	if len(values) > 0 && a.config.OnFlush != nil {
 		if err := a.config.OnFlush(ctx, values); err != nil {
-			// Return values but also return the error
 			return values, fmt.Errorf("accumulator flush handler: %w", err)
 		}
 	}
@@ -129,9 +133,55 @@ func (a *Accumulator[V]) Flush(ctx context.Context) ([]V, error) {
 	return values, nil
 }
 
+// drainLocked removes every value, retained ones first. The caller must hold mu.Lock.
+func (a *Accumulator[V]) drainLocked(ctx context.Context) ([]V, error) {
+	values, err := a.store.Flush(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a.lastFlush = time.Now()
+	if held := a.retained.Swap(nil); held != nil {
+		values = append(*held, values...)
+	}
+	return values, nil
+}
+
+// deliverLocked hands every value to OnFlush, retaining them when it fails. The caller must hold mu.Lock.
+func (a *Accumulator[V]) deliverLocked(ctx context.Context) error {
+	values, err := a.drainLocked(ctx)
+	if err != nil {
+		return err
+	}
+	if len(values) == 0 {
+		return nil
+	}
+	if err := a.config.OnFlush(ctx, values); err != nil {
+		if limit := a.config.MaxSize; limit > 0 && len(values) > limit {
+			if a.config.OnEvict != nil {
+				a.config.OnEvict(ctx, values[:len(values)-limit])
+			}
+			values = values[len(values)-limit:]
+		}
+		a.retained.Store(&values)
+		return fmt.Errorf("%w: %w", ErrFlushFailed, err)
+	}
+	return nil
+}
+
+func (a *Accumulator[V]) held() []V {
+	if held := a.retained.Load(); held != nil {
+		return *held
+	}
+	return nil
+}
+
 // Size returns the current number of values in the accumulator.
 func (a *Accumulator[V]) Size(ctx context.Context) (int, error) {
-	return a.store.Size(ctx)
+	size, err := a.store.Size(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return size + len(a.held()), nil
 }
 
 // Measure returns the current measurement of accumulated values using the configured Measurer.
@@ -139,6 +189,9 @@ func (a *Accumulator[V]) Measure(ctx context.Context) (int, error) {
 	values, err := a.store.Get(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("accumulator measure: %w", err)
+	}
+	if held := a.held(); len(held) > 0 {
+		values = append(slices.Clone(held), values...)
 	}
 	return a.measurer.Measure(ctx, values), nil
 }
@@ -181,25 +234,61 @@ func (a *Accumulator[V]) Touch(ctx context.Context) error {
 	return a.store.Touch(ctx)
 }
 
-// Close releases resources held by the accumulator. It is idempotent and holds
-// the accumulator lock across the underlying store close: in-flight mutating
-// operations complete or observe the closed state rather than crossing the
-// shutdown boundary, and a concurrent second Close blocks until the first
-// finishes and then returns the same close error.
-func (a *Accumulator[V]) Close() error {
+// Close delivers the remaining values to OnFlush, if set, and releases the store. When delivery fails it returns
+// ErrFlushFailed and stays open, so the values can be flushed or the close retried. Closing again after success returns
+// the store's close error.
+func (a *Accumulator[V]) Close(ctx context.Context) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.closed {
 		return a.closeErr
 	}
+	if a.config.OnFlush != nil {
+		if err := a.deliverLocked(ctx); err != nil {
+			return err
+		}
+	}
+	return a.releaseLocked()
+}
+
+// discard releases the store without delivering the remaining values.
+func (a *Accumulator[V]) discard() error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.closed {
+		return a.closeErr
+	}
+	return a.releaseLocked()
+}
+
+func (a *Accumulator[V]) releaseLocked() error {
 	a.closed = true
+	a.retained.Store(nil)
 	a.closeErr = a.store.Close()
 	return a.closeErr
 }
 
-// checkAndFlushLocked checks triggers and flushes if conditions are met.
-// Respects MinInterval rate limiting. The caller must hold mu.Lock.
+// expire delivers and closes the accumulator if it is still expired; a delivery failure keeps it for a later attempt.
+func (a *Accumulator[V]) expire(ctx context.Context) (bool, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.closed || !a.IsExpired(ctx) {
+		return false, nil
+	}
+	if a.config.OnFlush != nil {
+		if err := a.deliverLocked(ctx); err != nil {
+			return false, err
+		}
+	}
+	return true, a.releaseLocked()
+}
+
+// checkAndFlushLocked delivers to OnFlush when retained values or the triggers ask for it, respecting MinInterval.
+// Without OnFlush nothing is removed automatically. The caller must hold mu.Lock.
 func (a *Accumulator[V]) checkAndFlushLocked(ctx context.Context) error {
+	if a.config.OnFlush == nil {
+		return nil
+	}
 	// Check rate limiting
 	if a.config.MinInterval > 0 && !a.lastFlush.IsZero() {
 		if time.Since(a.lastFlush) < a.config.MinInterval {
@@ -207,38 +296,25 @@ func (a *Accumulator[V]) checkAndFlushLocked(ctx context.Context) error {
 		}
 	}
 
-	// Check if minimum size requirement met
-	if a.config.MinSize > 0 {
-		values, err := a.store.Get(ctx)
-		if err != nil {
-			return fmt.Errorf("accumulator check flush get: %w", err)
+	if len(a.held()) == 0 {
+		// Check if minimum size requirement met
+		if a.config.MinSize > 0 {
+			values, err := a.store.Get(ctx)
+			if err != nil {
+				return fmt.Errorf("accumulator check flush get: %w", err)
+			}
+			if a.measurer.Measure(ctx, values) < a.config.MinSize {
+				return nil // Not enough yet
+			}
 		}
-		measured := a.measurer.Measure(ctx, values)
-		if measured < a.config.MinSize {
-			return nil // Not enough yet
+		if !a.evaluateTriggers(ctx) {
+			return nil
 		}
 	}
 
-	// Check triggers
-	shouldFlush := a.evaluateTriggers(ctx)
-	if !shouldFlush {
-		return nil
-	}
-
-	// Flush
-	values, err := a.store.Flush(ctx)
-	if err != nil {
+	if err := a.deliverLocked(ctx); err != nil {
 		return fmt.Errorf("accumulator auto-flush: %w", err)
 	}
-
-	a.lastFlush = time.Now()
-
-	if len(values) > 0 && a.config.OnFlush != nil {
-		if err := a.config.OnFlush(ctx, values); err != nil {
-			return fmt.Errorf("accumulator flush handler: %w", err)
-		}
-	}
-
 	return nil
 }
 

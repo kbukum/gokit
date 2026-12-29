@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **stateful**: `Accumulator.Close` and `Manager.Close` take a context and deliver remaining values; automatic flush failures return `ErrFlushFailed` and keep the values, and nothing is auto-removed without `OnFlush`.
 - **worker**: `DispatchStrategy` and `PoolConfig.Dispatch` are removed; supervised workers share the pool queue, unhealthy ones stop taking tasks, and with none left queued tasks fail.
 - **provider**: `ResilienceState` and `ExecuteWithResilience` are removed; `BuildResilience` returns a `*resilience.Policy`. Cancellation errors are no longer wrapped as timeouts, and invalid configuration is rejected by `Policy.Validate`.
 - **resilience**: `DefaultRetryIf` no longer retries typed client errors (as `DefaultIsFailure` classifies them); `WaitN` above the burst returns an error.
@@ -203,6 +204,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Fixed
 
+- **stateful**: values are no longer dropped by failed flushes, expiry or close, and `Manager.Append` no longer fails on an accumulator that just expired.
 - **worker**: supervised pools no longer strand a task behind a busy worker or run tasks on unhealthy workers.
 - **resilience / provider**: rate limits below one per second no longer block every call, client errors are no longer retried, and concurrent `Stateful` calls no longer lose updates.
 - **config**: ambient variables such as `PATH` or `NAME` can no longer override configuration files.

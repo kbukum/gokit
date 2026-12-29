@@ -47,7 +47,14 @@ acc := stateful.NewAccumulator(
 // Append events
 acc.Append(ctx, event)
 // Auto-flushes when triggers fire
+
+// Deliver what is left and release the store
+err := acc.Close(ctx)
 ```
+
+## Delivery
+
+An automatic flush that fails returns `ErrFlushFailed`; the values stay in the accumulator (trimmed to `MaxSize`) and go out with the next flush, so do not append them again. `Flush` hands every value to the caller, also when `OnFlush` fails. Without `OnFlush`, nothing is removed automatically. Expiry and `Close` deliver remaining values first and keep them when delivery fails; `Manager.Delete` discards them.
 
 ## Use Cases
 

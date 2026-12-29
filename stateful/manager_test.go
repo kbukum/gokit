@@ -16,7 +16,7 @@ func TestManager_ConcurrentGetOrCreate(t *testing.T) {
 		},
 		5*time.Minute,
 	)
-	defer mgr.Close()
+	defer mgr.Close(context.Background())
 
 	const goroutines = 50
 	results := make([]*Accumulator[int], goroutines)
@@ -51,7 +51,7 @@ func TestManager_KeysDuringConcurrentMods(t *testing.T) {
 		},
 		5*time.Minute,
 	)
-	defer mgr.Close()
+	defer mgr.Close(context.Background())
 
 	ctx := context.Background()
 	const n = 20
@@ -84,7 +84,7 @@ func TestManager_NonExistentKeyOps(t *testing.T) {
 		},
 		5*time.Minute,
 	)
-	defer mgr.Close()
+	defer mgr.Close(context.Background())
 
 	ctx := context.Background()
 
@@ -123,10 +123,10 @@ func TestManager_CloseIdempotent(t *testing.T) {
 	_ = mgr.Append(ctx, "k", 1)
 
 	// Close twice should not panic
-	if err := mgr.Close(); err != nil {
+	if err := mgr.Close(context.Background()); err != nil {
 		t.Errorf("first Close: %v", err)
 	}
-	if err := mgr.Close(); err != nil {
+	if err := mgr.Close(context.Background()); err != nil {
 		t.Errorf("second Close: %v", err)
 	}
 }
@@ -145,7 +145,7 @@ func TestManager_TTL_KeepAlive_DuringActiveUse(t *testing.T) {
 		},
 		80*time.Millisecond,
 	)
-	defer mgr.Close()
+	defer mgr.Close(context.Background())
 
 	ctx := context.Background()
 	_ = mgr.Append(ctx, "active", 1)
@@ -198,7 +198,7 @@ func TestManager_Cleanup_Expiration(t *testing.T) {
 		},
 		50*time.Millisecond,
 	)
-	defer mgr.Close()
+	defer mgr.Close(context.Background())
 
 	ctx := context.Background()
 
@@ -233,7 +233,7 @@ func TestManager_Operations(t *testing.T) {
 		},
 		5*time.Minute,
 	)
-	defer mgr.Close()
+	defer mgr.Close(context.Background())
 
 	ctx := context.Background()
 
@@ -334,7 +334,7 @@ func TestManager_AccumulatorsClosedExactlyOnce(t *testing.T) {
 	}
 
 	// Close drains the remaining accumulators, each closed exactly once.
-	if err := mgr.Close(); err != nil {
+	if err := mgr.Close(context.Background()); err != nil {
 		t.Fatalf("Close() = %v", err)
 	}
 	if got := closes.Load(); got != int64(n) {
@@ -342,7 +342,7 @@ func TestManager_AccumulatorsClosedExactlyOnce(t *testing.T) {
 	}
 
 	// Close is idempotent — no double close.
-	if err := mgr.Close(); err != nil {
+	if err := mgr.Close(context.Background()); err != nil {
 		t.Fatalf("second Close() = %v", err)
 	}
 	if got := closes.Load(); got != int64(n) {
@@ -415,7 +415,7 @@ func TestManager_Close_WaitsForInFlightCleanup(t *testing.T) {
 	// Close must not return while that cleanup is still in flight.
 	closed := make(chan struct{})
 	go func() {
-		_ = mgr.Close()
+		_ = mgr.Close(context.Background())
 		close(closed)
 	}()
 
@@ -450,7 +450,7 @@ func TestManager_Close_ReentrantFromOnExpire(t *testing.T) {
 			return NewAccumulator(NewMemoryStore[int](), Config[int]{
 				TTL: 20 * time.Millisecond,
 				OnExpire: func(_ context.Context, _ string) {
-					_ = mgr.Close()
+					_ = mgr.Close(context.Background())
 					close(done)
 				},
 			})
@@ -470,7 +470,7 @@ func TestManager_Close_ReentrantFromOnExpire(t *testing.T) {
 	}
 
 	// A subsequent external Close remains safe and idempotent.
-	if err := mgr.Close(); err != nil {
+	if err := mgr.Close(context.Background()); err != nil {
 		t.Fatalf("external Close() = %v", err)
 	}
 }
@@ -506,7 +506,7 @@ func TestManager_GetOrCreateRacingClose_NoOrphan(t *testing.T) {
 	}
 
 	// Close while the create is in flight, then let the factory finish.
-	if err := mgr.Close(); err != nil {
+	if err := mgr.Close(context.Background()); err != nil {
 		t.Fatalf("Close() = %v", err)
 	}
 	close(release)
@@ -540,7 +540,7 @@ func TestManager_Close_ReturnsJoinedCloseErrors(t *testing.T) {
 		mgr.GetOrCreate("key-" + string(rune('A'+i)))
 	}
 
-	err := mgr.Close()
+	err := mgr.Close(context.Background())
 	if !errors.Is(err, errClose) {
 		t.Fatalf("Close() = %v, want it to surface errClose", err)
 	}
@@ -567,7 +567,7 @@ func TestManager_Delete_CloseErrorSurfacedByClose(t *testing.T) {
 		t.Fatal("Delete(doomed) = false, want true")
 	}
 
-	if err := mgr.Close(); !errors.Is(err, errClose) {
+	if err := mgr.Close(context.Background()); !errors.Is(err, errClose) {
 		t.Fatalf("Close() = %v, want it to surface the Delete close error", err)
 	}
 }
@@ -582,7 +582,7 @@ func TestManager_Close_NilOnCleanClose(t *testing.T) {
 	)
 	mgr.GetOrCreate("a")
 	mgr.GetOrCreate("b")
-	if err := mgr.Close(); err != nil {
+	if err := mgr.Close(context.Background()); err != nil {
 		t.Fatalf("Close() = %v, want nil", err)
 	}
 }
@@ -597,7 +597,7 @@ func TestManager_Append_AfterCloseFails(t *testing.T) {
 		},
 		5*time.Minute,
 	)
-	if err := mgr.Close(); err != nil {
+	if err := mgr.Close(context.Background()); err != nil {
 		t.Fatalf("Close() = %v", err)
 	}
 
