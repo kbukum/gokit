@@ -77,6 +77,7 @@ Naming and layout detail: [naming and structure](../docs/naming-and-structure.md
 
 - Test first. Every fix has a regression test. Tests assert behavior and public contracts, including failure paths, not private fields or call order.
 - Tests are deterministic: inject clocks (no `time.Sleep` waits), seed randomness, use `t.TempDir` and `t.Setenv`, and no real network in unit tests. Wall-clock deadlines are hang guards, far above normal latency.
+- Tests that run git must not inherit repository variables such as `GIT_DIR`, which hooks export: use `gitenv.Isolated` or `process.Command.UnsetEnv`. Without this, a fixture rewrites the real repository.
 - Reuse [`testutil`](../testutil/README.md) and the area's test helpers instead of inline fakes.
 - Parsers, validators, codecs, schema, and auth/JWT code have fuzz targets.
 - Coverage floors are 80% per module (Toven; a few modules ratchet in [`toven.toml`](../toven.toml) and may only rise). Codecov status checks hold 80% per package, 85% for `errors`, `auth`, `authz`, `security`, `resilience`, and `encryption`, and 85% on the patch ([`codecov.yml`](../codecov.yml)).

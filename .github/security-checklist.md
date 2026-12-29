@@ -59,6 +59,7 @@ gokit is a library. Each item names the check that proves it; a change that touc
 | Workflows pin actions by SHA, limit permissions, and keep checkout credentials only where a job pushes | `make actionlint zizmor` |
 | Pinned repository tools have no known moderate or worse vulnerabilities | `make tools-audit` |
 | Agent hooks deny history rewrites and hook bypasses | `make guard-test` |
+| Git runs against its own directory even when a hook exports `GIT_DIR` | `TestInheritedRepositoryVarsDoNotRedirectGit` in [`git`](../git/), `make script-test` |
 | Release checksums are signed and provenance is attested | cosign verification and attestation in [`release-artifacts.yml`](workflows/release-artifacts.yml) |
 
 Publishing runs only through the `release` GitHub environment. The repository owner must configure that environment with required reviewers and a `main`-only deployment rule; no check here proves it.
