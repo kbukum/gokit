@@ -13,7 +13,36 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def isolated_git_env() -> dict[str, str]:
+    """The environment without repository variables, which hooks export and which redirect git."""
+    local = subprocess.run(
+        ["git", "rev-parse", "--local-env-vars"], cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout.split()
+    return {key: value for key, value in os.environ.items() if key not in local}
+
+
 class ValidationTests(unittest.TestCase):
+    def test_make_recipes_do_not_inherit_repository_variables(self):
+        with tempfile.TemporaryDirectory(prefix="gokit-git-env-") as directory:
+            root = Path(directory)
+            clean = isolated_git_env()
+            sentinel, target = root / "sentinel", root / "target"
+            subprocess.run(["git", "init", "-q", str(sentinel)], env=clean, check=True)
+            config = (sentinel / ".git/config").read_bytes()
+            probe = (
+                'git-env-probe:\n\t@git init -q "$(PROBE_DIR)" && '
+                'git -C "$(PROBE_DIR)" config user.name probe\n'
+            )
+            result = subprocess.run(
+                ["make", "--no-print-directory", "-f", str(ROOT / "Makefile"), "-f", "-",
+                 "git-env-probe", f"PROBE_DIR={target}"],
+                input=probe, cwd=ROOT, capture_output=True, text=True, timeout=15, check=False,
+                env={**clean, "GIT_DIR": str(sentinel / ".git"), "GIT_WORK_TREE": str(sentinel),
+                     "GIT_INDEX_FILE": str(sentinel / ".git/index")},
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((sentinel / ".git/config").read_bytes(), config)
+            self.assertIn("probe", (target / ".git/config").read_text())
     def test_make_delegates_dirty_input_and_dependency_selection_to_toven(self):
         with tempfile.TemporaryDirectory(prefix="gokit-validation-") as directory:
             root = Path(directory)
@@ -36,7 +65,7 @@ class ValidationTests(unittest.TestCase):
         self.assertIsNotNone(toven, "Toven is required; missing tooling is not a skip")
         with tempfile.TemporaryDirectory(prefix="gokit-impact-") as directory:
             root = Path(directory)
-            env = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1",
+            env = {**isolated_git_env(), "GIT_CONFIG_NOSYSTEM": "1",
                    "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0"}
 
             def run(*args):

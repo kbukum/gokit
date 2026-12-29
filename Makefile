@@ -16,6 +16,9 @@ TOOL_VENV := $(TOOLS_DIR)/venv/bin
 export PATH := $(TOOL_BIN):$(PATH)
 # Keep `make test-affected BASE=<ref>` out of the test environment, where config loading would read it.
 unexport BASE
+# Git exports repository variables (GIT_DIR and friends) to hooks. Recipes must not inherit them:
+# they would point tests and tools at the real repository instead of their own directory.
+unexport $(shell git rev-parse --local-env-vars 2>/dev/null)
 ACTIONLINT_VERSION := v1.7.12
 GOVULNCHECK_VERSION := v1.8.0
 GO_LICENSES_VERSION := v2.0.1

@@ -1,4 +1,5 @@
 # Git hooks. Install them and the pinned tools they call with `make hooks`.
+# Git exports repository variables to hooks. Hooks that run tests or git go through `make`, which drops them; the secret scan keeps only GIT_INDEX_FILE, which names the staged changes.
 default_install_hook_types: [pre-commit, pre-push]
 default_stages: [pre-commit]
 
@@ -23,7 +24,7 @@ repos:
     hooks:
       - id: gitleaks
         name: secret scan (staged)
-        entry: .tools/bin/gitleaks git --pre-commit --staged --redact --no-banner
+        entry: env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR .tools/bin/gitleaks git --pre-commit --staged --redact --no-banner
         language: system
         pass_filenames: false
       - id: go-format
