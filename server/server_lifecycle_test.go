@@ -804,13 +804,13 @@ func TestComponent_ImplementsInterface(t *testing.T) {
 	var _ component.Component = c
 }
 
-func TestComponent_HealthWhenInitialized(t *testing.T) {
+func TestComponent_HealthBeforeStart(t *testing.T) {
 	s := newTestServer(t)
 	c := server.NewComponent(s)
 
 	h := c.Health(context.Background())
-	if h.Status != component.StatusHealthy {
-		t.Errorf("health: want healthy, got %s", h.Status)
+	if h.Status != component.StatusUnhealthy {
+		t.Errorf("health: want unhealthy, got %s", h.Status)
 	}
 }
 

@@ -34,6 +34,7 @@ type Server struct {
 	cancelRequests context.CancelFunc
 	admissionMu    sync.Mutex
 	closing        bool
+	serving        bool // the listener is being served
 	active         int
 	drained        chan struct{}
 	metricsMW      middleware.Middleware
@@ -226,9 +227,11 @@ func (s *Server) Start(ctx context.Context) error {
 	s.cancelRequests = cancelRequests
 	s.httpServer.BaseContext = func(net.Listener) context.Context { return requestCtx }
 
+	s.setServing(true)
 	s.serveWG.Add(1)
 	go func() { //nolint:contextcheck // serve goroutine outlives the Start ctx
 		defer s.serveWG.Done()
+		defer s.setServing(false)
 		var serveErr error
 		if s.httpServer.TLSConfig != nil {
 			serveErr = s.httpServer.ServeTLS(listener, "", "")
@@ -246,6 +249,12 @@ func (s *Server) Start(ctx context.Context) error {
 		"addr": s.httpServer.Addr,
 	})
 	return nil
+}
+
+func (s *Server) setServing(serving bool) {
+	s.admissionMu.Lock()
+	defer s.admissionMu.Unlock()
+	s.serving = serving
 }
 
 // Stop gracefully shuts down the server, waiting up to the configured

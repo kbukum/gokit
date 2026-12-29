@@ -36,8 +36,14 @@ func Timeout(d time.Duration) Middleware {
 
 			buf := &bufferedResponseWriter{header: make(http.Header), status: http.StatusOK, ctx: ctx, cancel: cancel, overflow: make(chan struct{})}
 			done := make(chan struct{})
+			panicked := make(chan any, 1)
 			go func() {
 				defer close(done)
+				defer func() {
+					if p := recover(); p != nil {
+						panicked <- p
+					}
+				}()
 				next.ServeHTTP(buf, r.WithContext(ctx))
 			}()
 
@@ -45,6 +51,12 @@ func Timeout(d time.Duration) Middleware {
 			case <-done:
 			case <-ctx.Done():
 			case <-buf.overflow:
+			}
+			// Re-panic on the serving goroutine so recovery middleware and the server handle it, as for http.TimeoutHandler.
+			select {
+			case p := <-panicked:
+				panic(p)
+			default:
 			}
 			if err := buf.finish(ctx.Err()); err != nil {
 				failure := apperrors.New(apperrors.ErrCodeServiceUnavailable, "request timeout")
