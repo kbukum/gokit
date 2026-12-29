@@ -85,6 +85,13 @@ func WithAuth(auth *httpclient.AuthConfig) RequestOption {
 	}
 }
 
+// WithIdempotent marks a POST or PATCH as safe to retry.
+func WithIdempotent() RequestOption {
+	return func(r *httpclient.Request) {
+		r.Idempotent = true
+	}
+}
+
 // Response wraps a typed REST response.
 type Response[T any] struct {
 	// StatusCode is the HTTP status code.

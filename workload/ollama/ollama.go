@@ -235,7 +235,8 @@ func drainPull(body io.Reader, progress func(workload.PullProgress) error) error
 }
 
 func (c *Client) call(ctx context.Context, method, path string, body, into any) error {
-	resp, err := c.http.Do(ctx, httpclient.Request{Method: method, Path: path, Body: body})
+	// The only POST through call is /api/show, a read.
+	resp, err := c.http.Do(ctx, httpclient.Request{Method: method, Path: path, Body: body, Idempotent: true})
 	if err != nil {
 		if resp != nil {
 			return &Error{Status: resp.StatusCode}

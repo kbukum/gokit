@@ -133,7 +133,7 @@ func (a *Adapter) Execute(ctx context.Context, req CompletionRequest) (Completio
 		return CompletionResponse{}, fmt.Errorf("llm: build request: %w", err)
 	}
 
-	resp, err := rest.Post[json.RawMessage](ctx, a.rest, a.dialect.ChatPath(), body)
+	resp, err := rest.Post[json.RawMessage](ctx, a.rest, a.dialect.ChatPath(), body, rest.WithIdempotent())
 	if err != nil {
 		return CompletionResponse{}, fmt.Errorf("llm: execute: %w", err)
 	}

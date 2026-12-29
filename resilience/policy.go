@@ -82,24 +82,27 @@ func (p *Policy) WithTimeoutIfUnset(d time.Duration) *Policy {
 }
 
 // Clone returns a copy of the policy carrying only its configuration, with fresh
-// lazily-initialized primitive state. The Retry block is deep-copied so a caller
-// may safely default its non-serializable callbacks (for example RetryIf) on the
-// clone without mutating — or racing — the source policy shared by other callers.
+// lazily-initialized primitive state. The Retry and CircuitBreaker blocks are copied so a caller
+// may safely default their non-serializable callbacks on the clone without mutating — or
+// racing — the source policy shared by other callers.
 // Clone on a nil policy returns nil.
 func (p *Policy) Clone() *Policy {
 	if p == nil {
 		return nil
 	}
 	c := &Policy{
-		CircuitBreaker: p.CircuitBreaker,
-		Bulkhead:       p.Bulkhead,
-		RateLimiter:    p.RateLimiter,
-		Timeout:        p.Timeout,
-		timeoutMode:    p.timeoutMode,
+		Bulkhead:    p.Bulkhead,
+		RateLimiter: p.RateLimiter,
+		Timeout:     p.Timeout,
+		timeoutMode: p.timeoutMode,
 	}
 	if p.Retry != nil {
 		retry := *p.Retry
 		c.Retry = &retry
+	}
+	if p.CircuitBreaker != nil {
+		breaker := *p.CircuitBreaker
+		c.CircuitBreaker = &breaker
 	}
 	return c
 }

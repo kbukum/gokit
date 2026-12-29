@@ -52,7 +52,7 @@ func (p *Provider) Predict(ctx context.Context, req inference.PredictRequest) (i
 	}
 	path += "/infer"
 
-	resp, err := p.do(ctx, httpclient.Request{Method: http.MethodPost, Path: path, Body: body})
+	resp, err := p.do(ctx, httpclient.Request{Method: http.MethodPost, Path: path, Body: body, Idempotent: true})
 	if err != nil {
 		span.RecordError(err)
 		span.SetError(err.Error())

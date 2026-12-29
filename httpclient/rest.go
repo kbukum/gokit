@@ -47,6 +47,13 @@ func WithRequestAuth(auth *AuthConfig) RequestOption {
 	}
 }
 
+// WithIdempotent marks a POST or PATCH as safe to retry.
+func WithIdempotent() RequestOption {
+	return func(r *Request) {
+		r.Idempotent = true
+	}
+}
+
 // Get performs a GET request and decodes the JSON response into type T.
 func Get[T any](ctx context.Context, a *Adapter, path string, opts ...RequestOption) (*TypedResponse[T], error) {
 	return doTyped[T](ctx, a, http.MethodGet, path, nil, opts...)
