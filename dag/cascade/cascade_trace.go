@@ -16,7 +16,8 @@ type CascadeTrace struct {
 	TotalCost      float64                     `json:"total_cost"`
 	EarlyExit      bool                        `json:"early_exit"`
 	ExitedAtStage  string                      `json:"exited_at_stage,omitempty"`
-	Error          error                       `json:"-"`
+	// StageErrors holds the failure of every failed stage, tolerated or not.
+	StageErrors map[string]error `json:"-"`
 }
 
 // CascadeNodeTrace holds per-node execution details.

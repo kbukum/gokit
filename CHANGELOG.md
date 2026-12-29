@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **dag/cascade**: `Execute` returns `(result, trace, error)`; `CascadeTrace.Error` is replaced by `StageErrors`. Any node failure fails a stage without `ContinueWithPartial`, and a partial stage with no successful node fails.
 - **stream**: canceled concurrent and time-aware operators return the context error instead of ending cleanly, failures stop `Merge` and `Parallel`, `Batch`'s timeout counts from the first value and applies while the source is idle, `SlidingWindow` rejects non-positive durations and emits trailing windows.
 - **process**: `Run` and `Stream` kill the leftover process group of a failed or canceled call, and fail with an error wrapping `exec.ErrWaitDelay` when descendants keep output open past the grace period (`Run` previously reported this as a start failure).
 - **messaging/kafka**: `Component.AddConsumer` takes a context and a managed consumer (`*messaging.ManagedConsumer` or `consumer.ManagedConsumer`) and returns an error; `consumer.AsRunner` is removed (use `messaging.AsRunner`). Handler failures are retried in place instead of ending `Consume`, `ErrTerminal` commits and skips, and a closed consumer returns `messaging.ErrClosed`.
@@ -197,6 +198,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Fixed
 
+- **dag/cascade**: failed or empty stages no longer overwrite earlier results with zero values or report success.
 - **stream**: operators no longer close a source while its `Next` runs, report truncated streams as success, or swallow source and close errors.
 - **process**: a grandchild holding output open can no longer block `Stream` past its deadline, and canceled or failed runs no longer leave descendants running.
 - **messaging/kafka**: a handler error no longer ends consumption or lets a later offset commit past the failed message, `Component.Stop` no longer deadlocks on callbacks or ignores its context, managed consumers restart after failed commits, and a closed reader no longer loops forever.
