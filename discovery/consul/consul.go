@@ -136,7 +136,7 @@ func (c *Provider) Register(ctx context.Context, service *discovery.ServiceInfo)
 
 	reg.Check = c.buildHealthCheck(service)
 
-	if err := c.client.Agent().ServiceRegister(reg); err != nil {
+	if err := c.client.Agent().ServiceRegisterOpts(reg, api.ServiceRegisterOpts{}.WithContext(ctx)); err != nil {
 		c.log.ErrorCtx(ctx, "failed to register service", map[string]any{
 			"service_id": service.ID, "error": err.Error(),
 		})
@@ -156,7 +156,7 @@ func (c *Provider) Register(ctx context.Context, service *discovery.ServiceInfo)
 
 // Deregister removes a service instance from Consul.
 func (c *Provider) Deregister(ctx context.Context, serviceID string) error {
-	if err := c.client.Agent().ServiceDeregister(serviceID); err != nil {
+	if err := c.client.Agent().ServiceDeregisterOpts(serviceID, (&api.QueryOptions{}).WithContext(ctx)); err != nil {
 		return fmt.Errorf("consul deregister %q: %w", serviceID, err)
 	}
 
@@ -172,19 +172,19 @@ func (c *Provider) Deregister(ctx context.Context, serviceID string) error {
 
 // UpdateHealth updates the health status for a TTL-based check. For HTTP/gRPC/TCP checks,
 // this is a no-op since Consul polls them directly.
-func (c *Provider) UpdateHealth(_ context.Context, serviceID string, healthy bool, note string) error {
-	checkID := "service:" + serviceID
+func (c *Provider) UpdateHealth(ctx context.Context, serviceID string, healthy bool, note string) error {
+	status := api.HealthCritical
 	if healthy {
-		return c.client.Agent().PassTTL(checkID, note)
+		status = api.HealthPassing
 	}
-	return c.client.Agent().FailTTL(checkID, note)
+	return c.client.Agent().UpdateTTLOpts("service:"+serviceID, note, status, (&api.QueryOptions{}).WithContext(ctx))
 }
 
 // --- Discovery implementation ---
 
 // Discover queries Consul for healthy instances of the named service.
 func (c *Provider) Discover(ctx context.Context, serviceName string) ([]discovery.ServiceInstance, error) {
-	entries, _, err := c.client.Health().Service(serviceName, "", true, nil)
+	entries, _, err := c.client.Health().Service(serviceName, "", true, (&api.QueryOptions{}).WithContext(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("consul discover %q: %w", serviceName, err)
 	}
@@ -236,10 +236,15 @@ func (c *Provider) Watch(ctx context.Context, serviceName string) (<-chan []disc
 				continue
 			}
 
-			if meta.LastIndex == lastIndex {
+			// Consul's index rules: never block on zero, and start over when it goes backwards.
+			next := max(meta.LastIndex, 1)
+			if next < lastIndex {
+				next = 0
+			}
+			if next == lastIndex {
 				continue
 			}
-			lastIndex = meta.LastIndex
+			lastIndex = next
 
 			now := time.Now()
 			instances := make([]discovery.ServiceInstance, 0, len(entries))

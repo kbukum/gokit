@@ -112,9 +112,17 @@ func (c *Client) Get(ctx context.Context, key string) (value []byte, found bool,
 	return raw, true, nil
 }
 
-// Set stores a value with a key and expiration.
+// Set stores a value with a key and expiration. Like the other cache stores, a zero expiration applies the configured
+// default (none when unset) and a negative one means no expiry.
 func (c *Client) Set(ctx context.Context, key string, value []byte, expiration time.Duration) error {
-	return c.rdb.Set(ctx, key, value, expiration).Err()
+	return c.rdb.Set(ctx, key, value, c.ttl(expiration)).Err()
+}
+
+func (c *Client) ttl(expiration time.Duration) time.Duration {
+	if expiration == 0 {
+		expiration = c.cfg.DefaultTTL
+	}
+	return max(expiration, 0)
 }
 
 // Delete deletes key.
@@ -141,13 +149,13 @@ func (c *Client) GetJSON(ctx context.Context, key string, dest any) error {
 	return nil
 }
 
-// SetJSON marshals a value to JSON and stores it in Redis with optional TTL.
+// SetJSON marshals a value to JSON and stores it in Redis with ttl applied as in [Client.Set].
 func (c *Client) SetJSON(ctx context.Context, key string, val any, ttl time.Duration) error {
 	data, err := json.Marshal(val)
 	if err != nil {
 		return fmt.Errorf("redis marshal %q: %w", key, err)
 	}
-	return c.rdb.Set(ctx, key, data, ttl).Err()
+	return c.rdb.Set(ctx, key, data, c.ttl(ttl)).Err()
 }
 
 // Close closes the Redis connection. Safe to call multiple times.

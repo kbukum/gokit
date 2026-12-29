@@ -14,12 +14,16 @@ var _ provider.Provider = (*Client)(nil)
 
 // Register registers the Redis backend in an explicit cache registry.
 func Register(reg *cache.FactoryRegistry) error {
-	return reg.Register(cache.ProviderRedis, func(_ cache.Config, providerCfg any, log *logging.Logger) (cache.Store, error) {
+	return reg.Register(cache.ProviderRedis, func(registryCfg cache.Config, providerCfg any, log *logging.Logger) (cache.Store, error) {
 		cfg, ok := providerCfg.(*Config)
 		if !ok {
 			return nil, &cache.ConfigTypeError{Provider: cache.ProviderRedis, Expected: "*redis.Config", Actual: providerCfg}
 		}
-		client, err := New(*cfg, log)
+		resolved := *cfg
+		if resolved.DefaultTTL == 0 {
+			resolved.DefaultTTL = registryCfg.DefaultTTL
+		}
+		client, err := New(resolved, log)
 		if err != nil {
 			return nil, fmt.Errorf("redis cache: %w", err)
 		}
