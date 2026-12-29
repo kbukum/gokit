@@ -1,6 +1,7 @@
 package record
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -68,6 +69,32 @@ func TestFileTargetAccumulatesAcrossPublishes(t *testing.T) {
 	}
 	if len(all) != 2 {
 		t.Fatalf("file holds %d records; want 2 (no clobber)", len(all))
+	}
+}
+
+func TestFileTargetExtendsAnExistingFileInEveryFormat(t *testing.T) {
+	t.Parallel()
+	cases := map[Format]string{
+		FormatCSV:       "id\n9007199254740993\n",
+		FormatJSONLines: `{"id":9007199254740993}`,
+		FormatJSONArray: `[{"id":9007199254740993}]`,
+	}
+	for format, existing := range cases {
+		path := filepath.Join(t.TempDir(), "out")
+		if err := os.WriteFile(path, []byte(existing), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		pub, err := NewFileTarget("t", path, format).Publish(context.Background(), stream.FromSlice([]Record{New(map[string]Value{"id": "2"})}))
+		if err != nil {
+			t.Fatalf("%s: %v", format, err)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pub.RecordsPublished != 2 || !bytes.Contains(data, []byte("9007199254740993")) {
+			t.Errorf("%s: published %d, file %q", format, pub.RecordsPublished, data)
+		}
 	}
 }
 

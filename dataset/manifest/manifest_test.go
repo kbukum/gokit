@@ -22,7 +22,7 @@ func TestManifestSaveLoadRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load error: %v", err)
 	}
-	status := loaded.CacheStatusFor("src", cfg("key1"), 0, false)
+	status := loaded.CacheStatusFor("src", cfg("key1"))
 	if status.Kind != CacheDone {
 		t.Fatalf("CacheStatusFor = %v; want CacheDone", status.Kind)
 	}
@@ -43,7 +43,7 @@ func TestPartialOffsetRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load error: %v", err)
 	}
-	status := loaded.CacheStatusFor("src", cfg("key1"), 100, true)
+	status := loaded.CacheStatusFor("src", cfg("key1"))
 	if status.Kind != CachePartial {
 		t.Fatalf("CacheStatusFor = %v; want CachePartial", status.Kind)
 	}
@@ -80,28 +80,31 @@ func TestCacheStatusForDonePartialNotCached(t *testing.T) {
 	m.MarkDone("done", cfg("k"), SourceStats{Total: 10})
 	m.MarkPartial("partial", cfg("k"), SourceStats{Total: 3})
 
-	if s := m.CacheStatusFor("done", cfg("k"), 0, false); s.Kind != CacheDone {
+	if s := m.CacheStatusFor("done", cfg("k")); s.Kind != CacheDone {
 		t.Fatalf("done -> %v; want CacheDone", s.Kind)
 	}
-	if s := m.CacheStatusFor("partial", cfg("k"), 100, true); s.Kind != CachePartial {
+	if s := m.CacheStatusFor("partial", cfg("k")); s.Kind != CachePartial {
 		t.Fatalf("partial -> %v; want CachePartial", s.Kind)
 	}
-	if s := m.CacheStatusFor("absent", cfg("k"), 0, false); s.Kind != CacheNotCached {
+	if s := m.CacheStatusFor("absent", cfg("k")); s.Kind != CacheNotCached {
 		t.Fatalf("absent -> %v; want CacheNotCached", s.Kind)
 	}
 }
 
-func TestCacheStatusPartialPromotedNearComplete(t *testing.T) {
+func TestCacheStatusPartialAlwaysResumes(t *testing.T) {
 	t.Parallel()
 	m := New()
 	m.MarkPartial("p", cfg("k"), SourceStats{Total: 98})
-	if s := m.CacheStatusFor("p", cfg("k"), 100, true); s.Kind != CacheDone {
-		t.Fatalf("near-complete partial -> %v; want CacheDone", s.Kind)
+	if s := m.CacheStatusFor("p", cfg("k")); s.Kind != CachePartial {
+		t.Fatalf("near-complete partial -> %v; want CachePartial", s.Kind)
 	}
 
 	m.MarkPartial("z", cfg("k"), SourceStats{Total: 0})
-	if s := m.CacheStatusFor("z", cfg("k"), 100, true); s.Kind != CacheNotCached {
+	if s := m.CacheStatusFor("z", cfg("k")); s.Kind != CacheNotCached {
 		t.Fatalf("zero-item partial -> %v; want CacheNotCached", s.Kind)
+	}
+	if m.Changed("p", cfg("k")) || m.Changed("absent", cfg("k")) || !m.Changed("p", cfg("other")) {
+		t.Fatal("Changed must report only a different recorded lineage")
 	}
 }
 
@@ -109,10 +112,10 @@ func TestCacheStatusConfigMismatchNotCached(t *testing.T) {
 	t.Parallel()
 	m := New()
 	m.MarkDone("s", cfg("old"), SourceStats{Total: 1})
-	if s := m.CacheStatusFor("s", cfg("new"), 0, false); s.Kind != CacheNotCached {
+	if s := m.CacheStatusFor("s", cfg("new")); s.Kind != CacheNotCached {
 		t.Fatalf("config mismatch -> %v; want CacheNotCached", s.Kind)
 	}
-	if s := m.CacheStatusFor("absent", cfg("old"), 0, false); s.Kind != CacheNotCached {
+	if s := m.CacheStatusFor("absent", cfg("old")); s.Kind != CacheNotCached {
 		t.Fatalf("absent source -> %v; want CacheNotCached", s.Kind)
 	}
 }
@@ -123,7 +126,7 @@ func TestCacheStatusConfigStructuralEquality(t *testing.T) {
 	t.Parallel()
 	m := New()
 	m.MarkDone("s", json.RawMessage(`{"a":1,"b":2}`), SourceStats{Total: 1})
-	if s := m.CacheStatusFor("s", json.RawMessage(`{"b":2, "a":1}`), 0, false); s.Kind != CacheDone {
+	if s := m.CacheStatusFor("s", json.RawMessage(`{"b":2, "a":1}`)); s.Kind != CacheDone {
 		t.Fatalf("reordered-key config -> %v; want CacheDone", s.Kind)
 	}
 }
@@ -145,7 +148,7 @@ func TestCacheStatusFailsClosedOnBadConfig(t *testing.T) {
 			t.Parallel()
 			m := New()
 			m.MarkDone("s", tc.stored, SourceStats{Total: 1})
-			if s := m.CacheStatusFor("s", tc.query, 0, false); s.Kind != CacheNotCached {
+			if s := m.CacheStatusFor("s", tc.query); s.Kind != CacheNotCached {
 				t.Fatalf("bad config (%s) -> %v; want CacheNotCached", name, s.Kind)
 			}
 		})

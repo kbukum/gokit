@@ -2,7 +2,9 @@ package collect
 
 import (
 	"context"
+	"errors"
 	"os"
+	"slices"
 	"sync"
 
 	"github.com/kbukum/gokit/dataset/manifest"
@@ -88,10 +90,11 @@ func New[T any](opts ...Option[T]) *Collector[T] {
 
 // Run collects every source through the worker pool,
 // publishing each source's items to the targets as they complete, and persists the manifest cache.
-// It fails closed: a source, validation,
-// or target error aborts the run (the remaining sources are canceled)
-// and no failed source's items are published.
-// A resumable source that made partial progress is recorded as partial so a later run continues it.
+// It fails closed: a source, validation, or target error aborts the run (the remaining sources are canceled),
+// and a canceled ctx is always reported.
+// A resumable source that fails publishes the items it collected and is recorded partial, so a later run continues after them;
+// other failed sources publish nothing. Publication is at least once.
+// Config.Force, or a changed source configuration, rebuilds: [stage.Resettable] targets are cleared and every source is collected again.
 func (c *Collector[T]) Run(ctx context.Context) (Result, error) {
 	start := c.clock.Now()
 	result := Result{
@@ -109,6 +112,11 @@ func (c *Collector[T]) Run(ctx context.Context) (Result, error) {
 	if err != nil {
 		return result, err
 	}
+	if c.config.Force || c.lineageChanged(man) {
+		if err := c.reset(ctx, man); err != nil {
+			return result, err
+		}
+	}
 
 	work := c.plan(man, &result)
 
@@ -122,6 +130,28 @@ func (c *Collector[T]) Run(ctx context.Context) (Result, error) {
 	return result, runErr
 }
 
+func (c *Collector[T]) lineageChanged(man *manifest.Manifest) bool {
+	return slices.ContainsFunc(c.sources, func(src stage.Source[T]) bool { return man.Changed(src.Name(), stage.CacheKey(src)) })
+}
+
+// reset forgets this collector's sources before clearing the targets, so a failed rebuild is never mistaken for a cached one.
+func (c *Collector[T]) reset(ctx context.Context, man *manifest.Manifest) error {
+	for _, src := range c.sources {
+		man.Forget(src.Name())
+	}
+	if err := man.Save(c.config.OutputDir); err != nil {
+		return err
+	}
+	for _, target := range c.targets {
+		if r, ok := target.(stage.Resettable); ok {
+			if err := r.Reset(ctx); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // plan resolves each source's cache state, folding cache hits straight into the result
 // and returning the work items the pool must stream (fresh or resumed).
 func (c *Collector[T]) plan(man *manifest.Manifest, result *Result) []workItem[T] {
@@ -130,21 +160,19 @@ func (c *Collector[T]) plan(man *manifest.Manifest, result *Result) []workItem[T
 		key := stage.CacheKey(src)
 		ceiling, hasMax := stage.MaxItems(src)
 
-		if !c.config.Force {
-			status := man.CacheStatusFor(src.Name(), key, ceiling, hasMax)
-			switch status.Kind {
-			case manifest.CacheDone:
-				c.progress.OnSourceCached(i, src.Name(), status.Stats)
-				result.CachedSources = append(result.CachedSources, src.Name())
-				c.recordStats(result, src.Name(), status.Stats)
-				continue
-			case manifest.CachePartial:
-				stage.Resume(src, status.Stats.FetchedOffset, status.Stats.Total)
-				work = append(work, workItem[T]{index: i, src: src, config: key, resume: status.Stats})
-				c.progress.OnSourceStart(i, src.Name(), ceiling, hasMax)
-				continue
-			case manifest.CacheNotCached:
-			}
+		status := man.CacheStatusFor(src.Name(), key)
+		switch status.Kind {
+		case manifest.CacheDone:
+			c.progress.OnSourceCached(i, src.Name(), status.Stats)
+			result.CachedSources = append(result.CachedSources, src.Name())
+			c.recordStats(result, src.Name(), status.Stats)
+			continue
+		case manifest.CachePartial:
+			stage.Resume(src, status.Stats.FetchedOffset, status.Stats.Total)
+			work = append(work, workItem[T]{index: i, src: src, config: key, resume: status.Stats})
+			c.progress.OnSourceStart(i, src.Name(), ceiling, hasMax)
+			continue
+		case manifest.CacheNotCached:
 		}
 		work = append(work, workItem[T]{index: i, src: src, config: key})
 		c.progress.OnSourceStart(i, src.Name(), ceiling, hasMax)
@@ -199,16 +227,23 @@ func (c *Collector[T]) dispatch(ctx context.Context, man *manifest.Manifest, res
 			cancel()
 		}
 	}
+	if runErr == nil {
+		// A canceled run may have left sources unfed.
+		runErr = ctx.Err()
+	}
 	return runErr
 }
 
 // handleEvent folds one worker result into the manifest, result, and targets.
-// A failed source aborts the run; a resumable failed source with progress is recorded partial.
-// A successful source is published and marked done.
+// A successful source is published and marked done. A failed resumable source publishes what it collected
+// and is marked partial only if that succeeds, so its resume offset never passes unpublished items.
 func (c *Collector[T]) handleEvent(ctx context.Context, man *manifest.Manifest, result *Result, ev sourceEvent[T]) error {
 	if ev.outcome == outcomeFailed {
 		c.progress.OnSourceError(ev.index, ev.name, ev.err)
 		if ev.resumable && ev.stats.Total > 0 {
+			if err := c.publish(ctx, result, ev.items); err != nil {
+				return errors.Join(ev.err, err)
+			}
 			man.MarkPartial(ev.name, ev.config, ev.stats)
 		}
 		return ev.err

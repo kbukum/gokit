@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **dataset**: `manifest.CacheStatusFor` takes only the name and configuration, and partial sources are no longer promoted to done near their ceiling. A failed resumable source now publishes its items. `record.FileTarget` appends to an existing file.
 - **httpclient**: retries apply only to idempotent methods, or requests marked `Request.Idempotent` (`WithIdempotent`), and never to `io.Reader` bodies.
 - **resilience**: typed client errors no longer count against circuit breakers; set `CircuitBreakerConfig.IsFailure` to change that.
 - **auth/oidc**: GitHub and other numeric user IDs are exact integers (`123456789`) instead of float notation (`1.23456789e+08`). Migrate stored subjects by parsing the old value as a float and formatting it as an integer; values below 2^53 convert exactly. Non-integer IDs are an error.
@@ -191,6 +192,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Fixed
 
+- **dataset**: resumed runs no longer skip items that were never published, later runs no longer overwrite earlier records, and a canceled collection returns an error.
 - **httpclient**: a retried POST no longer repeats side effects, and a retry can no longer send an empty body that the server accepts as success.
 - **resilience / httpclient**: 404s and other client errors no longer open circuit breakers.
 - **llm**: unchanged metadata repeated on streamed chunks no longer consumes the output budget. New metadata and output remain bounded.

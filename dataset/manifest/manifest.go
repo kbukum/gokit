@@ -120,9 +120,8 @@ func (m *Manifest) MarkPartial(name string, config json.RawMessage, stats Source
 	m.Sources[name] = SourceEntry{Config: config, Stats: stats, Status: statusPartial}
 }
 
-// CacheStatusFor resolves a source's cache state.
-// A partial entry is promoted to done when it is within five items or 99% of a known ceiling.
-func (m *Manifest) CacheStatusFor(name string, config json.RawMessage, ceiling int, hasCeiling bool) CacheStatus {
+// CacheStatusFor resolves a source's cache state. A partial entry always resumes, so no item is skipped.
+func (m *Manifest) CacheStatusFor(name string, config json.RawMessage) CacheStatus {
 	entry, ok := m.Sources[name]
 	if !ok || !configsEqual(entry.Config, config) {
 		return CacheStatus{Kind: CacheNotCached}
@@ -134,13 +133,21 @@ func (m *Manifest) CacheStatusFor(name string, config json.RawMessage, ceiling i
 		if entry.Stats.Total <= 0 {
 			return CacheStatus{Kind: CacheNotCached}
 		}
-		if hasCeiling && ceiling > 0 && nearComplete(entry.Stats.Total, ceiling) {
-			return CacheStatus{Kind: CacheDone, Stats: entry.Stats}
-		}
 		return CacheStatus{Kind: CachePartial, Stats: entry.Stats}
 	default:
 		return CacheStatus{Kind: CacheNotCached}
 	}
+}
+
+// Changed reports whether name has an entry recorded with a different configuration.
+func (m *Manifest) Changed(name string, config json.RawMessage) bool {
+	entry, ok := m.Sources[name]
+	return ok && !configsEqual(entry.Config, config)
+}
+
+// Forget drops name's entry, so the next run collects it again.
+func (m *Manifest) Forget(name string) {
+	delete(m.Sources, name)
 }
 
 // configsEqual reports whether two configuration lineages are structurally equal.
@@ -158,15 +165,4 @@ func configsEqual(a, b json.RawMessage) bool {
 		return false
 	}
 	return reflect.DeepEqual(av, bv)
-}
-
-// nearComplete reports whether total is within five items or 99% of ceiling.
-func nearComplete(total, ceiling int) bool {
-	if total >= ceiling {
-		return true
-	}
-	if ceiling-total <= 5 {
-		return true
-	}
-	return float64(total) >= 0.99*float64(ceiling)
 }
