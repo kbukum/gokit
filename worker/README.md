@@ -99,7 +99,7 @@ func main() {
 | `WithRecovery` | Middleware: recovers panics and converts to errors |
 | `FanOut` | Sends same input to N handlers concurrently, collects results |
 | `NewMapReduce` | Split → process concurrently → combine results |
-| `NewPipeline` | Sequential handler chaining: output of stage N → input of stage N+1 |
+| `NewPipeline` | Sequential handler chaining: output of stage N → input of stage N+1; a missing or mistyped result fails |
 | `FromProvider` | Bridges `provider.RequestResponse` → `Handler` |
 | `AsProvider` | Bridges `Handler` → `provider.RequestResponse` |
 | `NewSubprocessHandler` | Wraps `process.Command` as a Handler with line-by-line streaming |

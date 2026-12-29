@@ -3,6 +3,7 @@ package chain
 import (
 	"context"
 	stderrors "errors"
+	"time"
 
 	"github.com/kbukum/gokit/errors"
 )
@@ -31,9 +32,15 @@ type chainContext struct {
 // Each Then call wraps the previous runner, transforming the output type.
 type runner[I, O any] func(ctx context.Context, input I, cctx chainContext) (chainState[O], error)
 
+// DefaultCleanupTimeout bounds the cleanups that unwind a failed or canceled chain.
+const DefaultCleanupTimeout = 30 * time.Second
+
 // runCleanups executes cleanups in reverse (LIFO) order, aggregating every failure
-// so no cleanup is skipped because an earlier one errored.
+// so no cleanup is skipped because an earlier one errored. Cleanups outlive the chain's cancellation, within
+// DefaultCleanupTimeout.
 func runCleanups(ctx context.Context, cleanups []cleanupAction) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), DefaultCleanupTimeout)
+	defer cancel()
 	var errs []error
 	for i := len(cleanups) - 1; i >= 0; i-- {
 		if err := cleanups[i](ctx); err != nil {

@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **worker**: `NewPipeline` fails when a stage emits no result or the final result has the wrong type; `KeyedPool` work no longer ends with the first submitter's context.
 - **server**: component health is unhealthy before `Start` and after serving fails.
 - **cache/redis**: a zero TTL applies `default_ttl` (from the store or cache config) and a negative TTL means no expiry, as in the other stores.
 - **storage/local**: `List` matches key prefixes (not directories) and returns slash-separated keys; `Upload` replaces files atomically.
@@ -208,6 +209,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Fixed
 
+- **chain / worker**: cleanups run after cancellation, coalesced work survives a canceled submitter, and pipelines no longer report success without a result.
 - **server**: a handler panic under the request timeout no longer crashes the process.
 - **discovery/consul**: registry and discovery calls honor their context, and watching a zero index no longer spins.
 - **storage/local**: failed uploads and copies no longer leave partial objects, and prefix listing returns every matching key.

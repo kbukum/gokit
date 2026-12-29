@@ -1,6 +1,6 @@
 # chain
 
-Typed, sequential chain execution: a statically typed sequence of steps where each step consumes the previous step's output and produces the next step's input type. Supports per-step progress reporting, cancellation at step boundaries, and automatic reverse-order cleanup of completed steps when a later step fails or the chain is canceled.
+Typed, sequential chain execution: a statically typed sequence of steps where each step consumes the previous step's output and produces the next step's input type. Supports per-step progress reporting, cancellation at step boundaries, and automatic reverse-order cleanup of completed steps when a later step fails or the chain is canceled. Cleanups run with a live context bounded by `DefaultCleanupTimeout`, even after cancellation.
 
 Typed `Step` / builder / cleanup-on-failure semantics, expressed idiomatically in Go.
 
