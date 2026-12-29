@@ -171,6 +171,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Security
 
+- **storage**: `ContentAddressableStorage` accepts only the exact lowercase hex digest of its hasher, so a "hash" such as `../x` can no longer read, delete or sign other objects.
 - **encryption**: passphrases shorter than 15 bytes, including the empty string, are refused.
 - **authz**: `NewEngine` rejects mistyped or incomplete policies, and deny policies apply when an attribute they test is missing instead of being skipped.
 - **mcp**: tool, interactive tool, resource and prompt failures send clients only a typed error's public message; causes go to the audit sink and the logger (`handlers.WithLogger`). Interactive tools validate arguments on every round trip, so a client cannot skip validation by sending `inputResponses`.

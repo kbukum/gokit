@@ -103,7 +103,7 @@ func TestContentAddressableStorage_Get_NotFound(t *testing.T) {
 	ms := newMockStorage()
 	cas := NewContentAddressableStorage(ms)
 
-	_, err := cas.Get(context.Background(), "deadbeef")
+	_, err := cas.Get(context.Background(), "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef")
 	if err == nil {
 		t.Fatal("expected error for missing hash")
 	}
@@ -116,7 +116,7 @@ func TestContentAddressableStorage_Exists(t *testing.T) {
 	cas := NewContentAddressableStorage(ms)
 	ctx := context.Background()
 
-	exists, err := cas.Exists(ctx, "nonexistent")
+	exists, err := cas.Exists(ctx, "0000000000000000000000000000000000000000000000000000000000000000")
 	if err != nil {
 		t.Fatalf("Exists: %v", err)
 	}
@@ -274,17 +274,17 @@ func TestContentAddressableStorage_ExistsDeleteURLErrors(t *testing.T) {
 	ctx := context.Background()
 	exists := newMockStorage()
 	exists.failOn = "exists"
-	if _, err := NewContentAddressableStorage(exists).Exists(ctx, "h"); err == nil {
+	if _, err := NewContentAddressableStorage(exists).Exists(ctx, sha256Hex(nil)); err == nil {
 		t.Fatal("Exists should propagate error")
 	}
 	del := newMockStorage()
 	del.failOn = "delete"
-	if err := NewContentAddressableStorage(del).Delete(ctx, "h"); err == nil {
+	if err := NewContentAddressableStorage(del).Delete(ctx, sha256Hex(nil)); err == nil {
 		t.Fatal("Delete should propagate error")
 	}
 	u := newMockStorage()
 	u.failOn = "url"
-	if _, err := NewContentAddressableStorage(u).URL(ctx, "h"); err == nil {
+	if _, err := NewContentAddressableStorage(u).URL(ctx, sha256Hex(nil)); err == nil {
 		t.Fatal("URL should propagate error")
 	}
 }
