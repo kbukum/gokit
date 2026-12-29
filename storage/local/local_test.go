@@ -832,7 +832,7 @@ func TestDownload_PermissionError(t *testing.T) {
 	}
 }
 
-func TestList_ErrorThroughNonDirectoryParent(t *testing.T) {
+func TestList_PrefixUnderAFileMatchesNothing(t *testing.T) {
 	t.Parallel()
 	base := t.TempDir()
 	s, err := NewStorage(base)
@@ -842,9 +842,9 @@ func TestList_ErrorThroughNonDirectoryParent(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(base, "f"), []byte("x"), 0o600); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	// Walking under a file yields a non-IsNotExist error.
-	if _, err := s.List(context.Background(), "f/sub"); err == nil {
-		t.Fatal("expected list error walking under a file")
+	files, err := s.List(context.Background(), "f/sub")
+	if err != nil || len(files) != 0 {
+		t.Fatalf("List = %v, %v, want no matching keys", files, err)
 	}
 }
 

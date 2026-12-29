@@ -14,7 +14,9 @@ Backends may implement `Checker` for authenticated readiness without mutation. T
 
 ## Create-if-absent
 
-`storage.Create(ctx, store, path, reader)` writes an object only when its key is empty. An occupied key returns an error matching `storage.ErrExists` and leaves the existing object unchanged. Backends opt in through `CreateProvider`; S3 uses `If-None-Match: *`, local storage hard-links a complete file from its reserved `.gokit-staging` directory (hidden from listings and refused as a key; an interrupted process can leave unreachable files there that operators may remove while no create is running) and the in-memory test component checks under its lock. A backend without an atomic create returns `storage.ErrCreateUnsupported`; there is no check-then-upload fallback.
+`storage.Create(ctx, store, path, reader)` writes an object only when its key is empty. An occupied key returns an error matching `storage.ErrExists` and leaves the existing object unchanged. Backends opt in through `CreateProvider`; S3 uses `If-None-Match: *`, local storage hard-links a complete file from its reserved `.gokit-staging` directory (hidden from listings and refused as a key; an interrupted process can leave unreachable files there that operators may remove while no create is running) and the in-memory test component checks under its lock.
+
+Local storage also publishes `Upload`, `Copy` and cross-device `Rename` through `.gokit-staging`, so readers never see a partial object and a failed or canceled write leaves the previous one. `List` matches key prefixes, not directories.
 
 Each `Create` call dispatches at most one write. Once any object occupies a key, a delayed or ambiguous `Create` for that key can never replace it. This lets an owner with one writer per key fence that key: placing a marker with `Create` either stops a delayed write or shows that the write already landed.
 

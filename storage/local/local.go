@@ -16,7 +16,6 @@ import (
 	"github.com/kbukum/gokit/fs"
 	"github.com/kbukum/gokit/logging"
 	"github.com/kbukum/gokit/storage"
-	"github.com/kbukum/gokit/util"
 )
 
 // stagingDir holds in-progress Create files on the same filesystem as the objects but outside the key namespace.
@@ -87,51 +86,63 @@ func NewStorage(basePath string) (*Storage, error) {
 	return &Storage{basePath: abs, renameFile: os.Rename}, nil
 }
 
-// Upload writes data from reader to a local file.
-func (s *Storage) Upload(_ context.Context, path string, reader io.Reader) error {
-	fullPath, err := safePath(s.basePath, path)
+// Upload replaces the file at path with the data from reader. Readers see the previous content until the new content
+// is completely written; a failed or canceled upload leaves it unchanged.
+func (s *Storage) Upload(ctx context.Context, path string, reader io.Reader) error {
+	fullPath, err := s.writablePath(path)
 	if err != nil {
 		return err
 	}
-	if mErr := os.MkdirAll(filepath.Dir(fullPath), 0o750); mErr != nil {
-		return fmt.Errorf("storage: create directory: %w", mErr)
-	}
-
-	f, err := os.Create(fullPath)
-	if err != nil {
-		return fmt.Errorf("storage: create file: %w", err)
-	}
-
-	if _, err := io.Copy(f, reader); err != nil {
-		_ = f.Close()
-		return fmt.Errorf("storage: write file: %w", err)
-	}
-	return f.Close()
+	return s.publish(ctx, reader, fullPath, func(tmp string) error {
+		return os.Rename(tmp, fullPath)
+	})
 }
 
 // Create writes a complete file in a staging directory outside the key namespace, then hard-links it into place, so
 // the key appears atomically and only if it is absent. An occupied key returns an error wrapping [storage.ErrExists].
 // The base directory tree must be one filesystem that supports hard links.
 // Cancellation is checked before each read and publication. The caller must unblock a reader already inside Read.
-func (s *Storage) Create(ctx context.Context, path string, reader io.Reader) (resultErr error) {
+func (s *Storage) Create(ctx context.Context, path string, reader io.Reader) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := checkKey(path); err != nil {
+	fullPath, err := s.writablePath(path)
+	if err != nil {
 		return err
+	}
+	return s.publish(ctx, reader, fullPath, func(tmp string) error {
+		if err := os.Link(tmp, fullPath); err != nil {
+			if errors.Is(err, os.ErrExist) {
+				return storage.ExistsError(path)
+			}
+			return fmt.Errorf("storage: link file: %w", err)
+		}
+		return nil
+	})
+}
+
+// writablePath resolves a key for writing without following links out of the base directory, and creates its parent.
+func (s *Storage) writablePath(path string) (string, error) {
+	if err := checkKey(path); err != nil {
+		return "", err
 	}
 	fullPath, err := fs.ConfinePath(s.basePath, path)
 	if err != nil {
-		return fmt.Errorf("storage: resolve path: %w", err)
+		return "", fmt.Errorf("storage: resolve path: %w", err)
 	}
-	if mErr := os.MkdirAll(filepath.Dir(fullPath), 0o750); mErr != nil {
-		return fmt.Errorf("storage: create directory: %w", mErr)
+	if err := os.MkdirAll(filepath.Dir(fullPath), 0o750); err != nil {
+		return "", fmt.Errorf("storage: create directory: %w", err)
 	}
+	return fullPath, nil
+}
+
+// publish stages reader's data in a temporary file and hands it to install.
+func (s *Storage) publish(ctx context.Context, reader io.Reader, fullPath string, install func(tmp string) error) (resultErr error) {
 	staging := filepath.Join(s.basePath, stagingDir)
-	if mErr := os.MkdirAll(staging, 0o700); mErr != nil {
-		return fmt.Errorf("storage: create staging directory: %w", mErr)
+	if err := os.MkdirAll(staging, 0o700); err != nil {
+		return fmt.Errorf("storage: create staging directory: %w", err)
 	}
-	tmp, err := os.CreateTemp(staging, "create-*")
+	tmp, err := os.CreateTemp(staging, "write-*")
 	if err != nil {
 		return fmt.Errorf("storage: create temporary file: %w", err)
 	}
@@ -146,19 +157,17 @@ func (s *Storage) Create(ctx context.Context, path string, reader io.Reader) (re
 		}
 		return reader.Read(p)
 	}))
-	if err := errors.Join(copyErr, tmp.Sync(), tmp.Close()); err != nil {
+	mode := os.FileMode(0o640)
+	if info, err := os.Stat(fullPath); err == nil {
+		mode = info.Mode().Perm()
+	}
+	if err := errors.Join(copyErr, tmp.Chmod(mode), tmp.Sync(), tmp.Close()); err != nil {
 		return fmt.Errorf("storage: write file: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := os.Link(tmp.Name(), fullPath); err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return storage.ExistsError(path)
-		}
-		return fmt.Errorf("storage: link file: %w", err)
-	}
-	return nil
+	return install(tmp.Name())
 }
 
 type readFunc func([]byte) (int, error)
@@ -248,11 +257,11 @@ func (s *Storage) Head(_ context.Context, path string) (storage.FileInfo, error)
 }
 
 // Copy duplicates the file at srcPath to dstPath, leaving the source in place.
-func (s *Storage) Copy(_ context.Context, srcPath, dstPath string) error {
+func (s *Storage) Copy(ctx context.Context, srcPath, dstPath string) error {
 	if err := storage.CheckDistinctPaths("Copy", srcPath, dstPath); err != nil {
 		return err
 	}
-	return s.copyFile(srcPath, dstPath)
+	return s.copyFile(ctx, srcPath, dstPath)
 }
 
 // Rename moves the file at srcPath to dstPath. It uses an atomic os.Rename when
@@ -260,7 +269,7 @@ func (s *Storage) Copy(_ context.Context, srcPath, dstPath string) error {
 // crosses a device boundary (syscall.EXDEV) that os.Rename cannot handle; any
 // other rename error is returned so a permission or I/O failure never silently
 // downgrades to a non-atomic, potentially destructive operation.
-func (s *Storage) Rename(_ context.Context, srcPath, dstPath string) error {
+func (s *Storage) Rename(ctx context.Context, srcPath, dstPath string) error {
 	if err := errors.Join(checkKey(srcPath), checkKey(dstPath)); err != nil {
 		return err
 	}
@@ -288,7 +297,7 @@ func (s *Storage) Rename(_ context.Context, srcPath, dstPath string) error {
 	if !errors.Is(rErr, syscall.EXDEV) {
 		return fmt.Errorf("storage: rename file: %w", rErr)
 	}
-	if cErr := s.copyFile(srcPath, dstPath); cErr != nil {
+	if cErr := s.copyFile(ctx, srcPath, dstPath); cErr != nil {
 		return cErr
 	}
 	if remErr := os.Remove(srcFull); remErr != nil {
@@ -297,12 +306,12 @@ func (s *Storage) Rename(_ context.Context, srcPath, dstPath string) error {
 	return nil
 }
 
-// copyFile copies srcPath to dstPath within the base directory. Both paths are
+// copyFile copies srcPath to dstPath within the base directory, publishing the destination atomically. Both paths are
 // resolved through the filesystem (fs.ConfineExistingPath / fs.ConfinePath) so a
 // symlinked key cannot read from or overwrite a file outside basePath, and the
 // source permissions and modification time are preserved.
-func (s *Storage) copyFile(srcPath, dstPath string) error {
-	if err := errors.Join(checkKey(srcPath), checkKey(dstPath)); err != nil {
+func (s *Storage) copyFile(ctx context.Context, srcPath, dstPath string) error {
+	if err := checkKey(srcPath); err != nil {
 		return err
 	}
 	srcFull, err := fs.ConfineExistingPath(s.basePath, srcPath)
@@ -312,25 +321,52 @@ func (s *Storage) copyFile(srcPath, dstPath string) error {
 		}
 		return fmt.Errorf("storage: resolve source: %w", err)
 	}
-	dstFull, err := fs.ConfinePath(s.basePath, dstPath)
+	dstFull, err := s.writablePath(dstPath)
 	if err != nil {
-		return fmt.Errorf("storage: resolve destination: %w", err)
+		return err
 	}
-	if cErr := util.CopyFile(srcFull, dstFull); cErr != nil {
-		return fmt.Errorf("storage: copy file: %w", cErr)
+	source, err := os.Open(srcFull)
+	if err != nil {
+		return fmt.Errorf("storage: open source: %w", err)
 	}
-	return nil
+	defer source.Close() //nolint:errcheck // read-only
+	info, err := source.Stat()
+	if err != nil {
+		return fmt.Errorf("storage: stat source: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("storage: not a file: %s", srcPath)
+	}
+	if dstInfo, err := os.Stat(dstFull); err == nil && os.SameFile(info, dstInfo) {
+		return fmt.Errorf("storage: copy source and destination are the same file: %s", srcPath)
+	}
+	return s.publish(ctx, source, dstFull, func(tmp string) error {
+		if err := errors.Join(os.Chmod(tmp, info.Mode().Perm()), os.Chtimes(tmp, info.ModTime(), info.ModTime())); err != nil {
+			return fmt.Errorf("storage: copy metadata: %w", err)
+		}
+		if err := os.Rename(tmp, dstFull); err != nil {
+			return fmt.Errorf("storage: publish copy: %w", err)
+		}
+		return nil
+	})
 }
 
-// List returns metadata for all files whose relative path starts with prefix.
+// List returns metadata for all files whose slash-separated key starts with prefix.
 func (s *Storage) List(_ context.Context, prefix string) ([]storage.FileInfo, error) {
-	prefixPath, err := safePath(s.basePath, prefix)
+	if err := checkKey(prefix); err != nil {
+		return nil, err
+	}
+	want := strings.TrimPrefix(filepath.ToSlash(filepath.Clean("/"+prefix)), "/")
+	if strings.HasSuffix(prefix, "/") && want != "" {
+		want += "/"
+	}
+	// Walk the deepest directory every matching key lives in.
+	baseDir, err := safePath(s.basePath, want[:strings.LastIndex(want, "/")+1])
 	if err != nil {
 		return nil, err
 	}
-	baseDir := prefixPath
 
-	var files []storage.FileInfo
+	files := []storage.FileInfo{}
 
 	err = filepath.Walk(baseDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -346,13 +382,14 @@ func (s *Storage) List(_ context.Context, prefix string) ([]storage.FileInfo, er
 		if err != nil {
 			return err
 		}
-		if strings.HasPrefix(relPath, prefix) || strings.HasPrefix(path, prefixPath) {
+		key := filepath.ToSlash(relPath)
+		if strings.HasPrefix(key, want) {
 			ct := mime.TypeByExtension(filepath.Ext(path))
 			if ct == "" {
 				ct = "application/octet-stream"
 			}
 			files = append(files, storage.FileInfo{
-				Path:         relPath,
+				Path:         key,
 				Size:         info.Size(),
 				LastModified: info.ModTime(),
 				ContentType:  ct,
