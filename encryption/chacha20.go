@@ -15,9 +15,12 @@ type ChaCha20Service struct {
 	associatedData []byte
 }
 
-// NewChaCha20 creates a new ChaCha20-Poly1305 encryption service.
+// NewChaCha20 creates a new ChaCha20-Poly1305 encryption service with a passphrase of at least 15 bytes.
 // The passphrase is stretched with PBKDF2-SHA256 using a random 16-byte salt per encryption.
 func NewChaCha20(key string) (*ChaCha20Service, error) {
+	if err := checkPassphrase(key); err != nil {
+		return nil, err
+	}
 	return &ChaCha20Service{key: []byte(key), derivation: derivePassphrase}, nil
 }
 

@@ -27,7 +27,7 @@ func newEncryptor(t *testing.T, key string, alg Algorithm) Encryptor {
 
 func TestFactory_UnknownAlgorithmFallsToDefault(t *testing.T) {
 	// Unknown algorithm falls through to the default switch case (AES-GCM)
-	enc, err := New("my-key", WithAlgorithm(Algorithm("unknown-alg")))
+	enc, err := New("my-key-passphrase", WithAlgorithm(Algorithm("unknown-alg")))
 	if err != nil {
 		t.Fatalf("New with unknown algorithm should fall back to default: %v", err)
 	}
@@ -38,7 +38,7 @@ func TestFactory_UnknownAlgorithmFallsToDefault(t *testing.T) {
 
 func TestFactory_MultipleOptions(t *testing.T) {
 	// Last option wins when multiple WithAlgorithm are passed
-	enc, err := New("my-key",
+	enc, err := New("my-key-passphrase",
 		WithAlgorithm(AlgorithmAESGCM),
 		WithAlgorithm(AlgorithmChaCha20),
 	)
@@ -53,7 +53,7 @@ func TestFactory_MultipleOptions(t *testing.T) {
 func TestFactory_EncryptorInterface(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc, err := New("iface-key", WithAlgorithm(ac.alg))
+			enc, err := New("iface-key-passphrase", WithAlgorithm(ac.alg))
 			if err != nil {
 				t.Fatalf("New: %v", err)
 			}

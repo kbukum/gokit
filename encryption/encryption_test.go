@@ -6,7 +6,7 @@ import (
 )
 
 func TestNewService(t *testing.T) {
-	svc, err := NewService("test-key-123")
+	svc, err := NewService("test-key-123-passphrase")
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -16,7 +16,7 @@ func TestNewService(t *testing.T) {
 }
 
 func TestEncryptDecryptRoundTrip(t *testing.T) {
-	svc, err := NewService("my-secret-key")
+	svc, err := NewService("my-secret-key-passphrase")
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestEncryptDecryptRoundTrip(t *testing.T) {
 }
 
 func TestEncryptProducesDifferentCiphertexts(t *testing.T) {
-	svc, _ := NewService("my-key")
+	svc, _ := NewService("my-key-passphrase")
 	plaintext := "same input"
 
 	enc1, _ := svc.Encrypt(plaintext)
@@ -67,8 +67,8 @@ func TestEncryptProducesDifferentCiphertexts(t *testing.T) {
 }
 
 func TestDecryptWithWrongKey(t *testing.T) {
-	svc1, _ := NewService("key-one")
-	svc2, _ := NewService("key-two")
+	svc1, _ := NewService("key-one-passphrase")
+	svc2, _ := NewService("key-two-passphrase")
 
 	encrypted, err := svc1.Encrypt("secret data")
 	if err != nil {
@@ -82,7 +82,7 @@ func TestDecryptWithWrongKey(t *testing.T) {
 }
 
 func TestDecryptInvalidBase64(t *testing.T) {
-	svc, _ := NewService("test-key")
+	svc, _ := NewService("test-key-passphrase")
 	_, err := svc.Decrypt("not-valid-base64!!!")
 	if err == nil {
 		t.Error("expected error for invalid base64")
@@ -90,7 +90,7 @@ func TestDecryptInvalidBase64(t *testing.T) {
 }
 
 func TestDecryptTooShort(t *testing.T) {
-	svc, _ := NewService("test-key")
+	svc, _ := NewService("test-key-passphrase")
 	_, err := svc.Decrypt("YQ==")
 	if err == nil {
 		t.Error("expected error for ciphertext too short")
@@ -98,8 +98,8 @@ func TestDecryptTooShort(t *testing.T) {
 }
 
 func TestDifferentKeysProduceDifferentCiphertexts(t *testing.T) {
-	svc1, _ := NewService("key-alpha")
-	svc2, _ := NewService("key-beta")
+	svc1, _ := NewService("key-alpha-passphrase")
+	svc2, _ := NewService("key-beta-passphrase")
 
 	plaintext := "test data"
 	enc1, _ := svc1.Encrypt(plaintext)
@@ -117,8 +117,8 @@ func TestDifferentKeysProduceDifferentCiphertexts(t *testing.T) {
 }
 
 func TestIndependentServicesWithSameKeyCanDecrypt(t *testing.T) {
-	svc1, _ := NewService("key1")
-	svc2, _ := NewService("key1")
+	svc1, _ := NewService("key1-passphrase")
+	svc2, _ := NewService("key1-passphrase")
 
 	ciphertext, err := svc1.Encrypt("shared secret")
 	if err != nil {
@@ -135,7 +135,7 @@ func TestIndependentServicesWithSameKeyCanDecrypt(t *testing.T) {
 }
 
 func TestCiphertextIncludesSaltAndNonce(t *testing.T) {
-	svc, _ := NewService("key1")
+	svc, _ := NewService("key1-passphrase")
 
 	ciphertext, err := svc.Encrypt("test")
 	if err != nil {
@@ -155,7 +155,7 @@ func TestCiphertextIncludesSaltAndNonce(t *testing.T) {
 // --- ChaCha20 tests ---
 
 func TestNewChaCha20(t *testing.T) {
-	svc, err := NewChaCha20("test-key-123")
+	svc, err := NewChaCha20("test-key-123-passphrase")
 	if err != nil {
 		t.Fatalf("NewChaCha20 failed: %v", err)
 	}
@@ -165,7 +165,7 @@ func TestNewChaCha20(t *testing.T) {
 }
 
 func TestChaCha20EncryptDecryptRoundTrip(t *testing.T) {
-	svc, err := NewChaCha20("my-secret-key")
+	svc, err := NewChaCha20("my-secret-key-passphrase")
 	if err != nil {
 		t.Fatalf("NewChaCha20 failed: %v", err)
 	}
@@ -204,7 +204,7 @@ func TestChaCha20EncryptDecryptRoundTrip(t *testing.T) {
 }
 
 func TestChaCha20ProducesDifferentCiphertexts(t *testing.T) {
-	svc, _ := NewChaCha20("my-key")
+	svc, _ := NewChaCha20("my-key-passphrase")
 	plaintext := "same input"
 
 	enc1, _ := svc.Encrypt(plaintext)
@@ -216,8 +216,8 @@ func TestChaCha20ProducesDifferentCiphertexts(t *testing.T) {
 }
 
 func TestChaCha20DecryptWithWrongKey(t *testing.T) {
-	svc1, _ := NewChaCha20("key-one")
-	svc2, _ := NewChaCha20("key-two")
+	svc1, _ := NewChaCha20("key-one-passphrase")
+	svc2, _ := NewChaCha20("key-two-passphrase")
 
 	encrypted, err := svc1.Encrypt("secret data")
 	if err != nil {
@@ -231,7 +231,7 @@ func TestChaCha20DecryptWithWrongKey(t *testing.T) {
 }
 
 func TestChaCha20DecryptInvalidBase64(t *testing.T) {
-	svc, _ := NewChaCha20("test-key")
+	svc, _ := NewChaCha20("test-key-passphrase")
 	_, err := svc.Decrypt("not-valid-base64!!!")
 	if err == nil {
 		t.Error("expected error for invalid base64")
@@ -239,7 +239,7 @@ func TestChaCha20DecryptInvalidBase64(t *testing.T) {
 }
 
 func TestChaCha20DecryptTooShort(t *testing.T) {
-	svc, _ := NewChaCha20("test-key")
+	svc, _ := NewChaCha20("test-key-passphrase")
 	_, err := svc.Decrypt("YQ==")
 	if err == nil {
 		t.Error("expected error for ciphertext too short")
@@ -249,7 +249,7 @@ func TestChaCha20DecryptTooShort(t *testing.T) {
 // --- Factory / Option tests ---
 
 func TestNewDefaultAlgorithm(t *testing.T) {
-	enc, err := New("my-key")
+	enc, err := New("my-key-passphrase")
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}
@@ -274,7 +274,7 @@ func TestNewDefaultAlgorithm(t *testing.T) {
 }
 
 func TestNewWithAESGCMAlgorithm(t *testing.T) {
-	enc, err := New("my-key", WithAlgorithm(AlgorithmAESGCM))
+	enc, err := New("my-key-passphrase", WithAlgorithm(AlgorithmAESGCM))
 	if err != nil {
 		t.Fatalf("New failed: %v", err)
 	}

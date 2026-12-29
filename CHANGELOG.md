@@ -107,6 +107,8 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **encryption**: `NewService`, `NewChaCha20` and `New` require a passphrase of at least 15 bytes. Re-encrypt data sealed with a shorter one before upgrading.
+- **authz**: invalid policies fail `NewEngine`; deny policies with missing attributes now deny.
 - **mcp**: handler error text no longer reaches clients; return an `AppError` whose message is safe to show.
 - **database**: list every filterable field in `AllowedFilters`; an empty list now rejects all filter conditions.
 - **httpclient, vectorstore/qdrant, storage/supabase, auth/oidc**: cross-origin redirects now fail instead of being followed.
@@ -169,6 +171,8 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Security
 
+- **encryption**: passphrases shorter than 15 bytes, including the empty string, are refused.
+- **authz**: `NewEngine` rejects mistyped or incomplete policies, and deny policies apply when an attribute they test is missing instead of being skipped.
 - **mcp**: tool, interactive tool, resource and prompt failures send clients only a typed error's public message; causes go to the audit sink and the logger (`handlers.WithLogger`). Interactive tools validate arguments on every round trip, so a client cannot skip validation by sending `inputResponses`.
 - **database**: an empty `query.Config.AllowedFilters` allows no field instead of every column, and `FindOneBy` rejects unsafe column names, which allowed SQL injection.
 - **httpclient, vectorstore/qdrant, storage/supabase, auth/oidc**: default clients refuse cross-origin redirects, so API key headers, client secrets and request bodies stay at the configured origin. `security.SameOriginRedirect` is the shared policy.

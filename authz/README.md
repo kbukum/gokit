@@ -56,6 +56,10 @@ decision := engine.Authorize(authz.Request{
 })
 ```
 
+## Policy rules
+
+`NewEngine` rejects a policy with an unknown effect, operator or attribute source, no actions or resources, or a condition whose value count does not fit its operator. Deny policies fail closed: a condition whose attribute is missing counts as matched, so the deny applies unless another condition proves it does not. Allow policies require every condition to match.
+
 ## Legacy helper
 
 `MapChecker` remains available for simple wildcard permission maps:
