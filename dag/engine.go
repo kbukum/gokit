@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -111,6 +113,11 @@ func (e *Engine) execute(ctx context.Context, g *Graph, state *State, filter Nod
 		}
 	}
 
+	// A run canceled during its last level is incomplete, not successful.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	r.result.Duration = time.Since(start)
 	return r.result, nil
 }
@@ -138,9 +145,9 @@ func (e *Engine) checkUpstreams(r *run, name string) (status.Status, bool) {
 		case status.Failed, status.DepFailed:
 			return status.DepFailed, true
 		case status.Skipped, status.DepSkipped:
-			// Dependency was filtered/skipped this cycle. Only skip the dependent
-			// if the dependency's output isn't available in state from a prior cycle.
-			if _, hasState := r.state.Get(upstream); !hasState {
+			// Dependency was filtered/skipped this cycle. Only skip the dependent if the dependency never completed in
+			// an earlier cycle and its name holds no seeded value.
+			if _, seeded := r.state.Get(upstream); !seeded && !r.state.hasCompleted(upstream) {
 				return status.DepSkipped, true
 			}
 		}
@@ -162,6 +169,9 @@ func (e *Engine) executeLevel(ctx context.Context, r *run, names []string) {
 			defer func() { <-sem }()
 
 			nr := e.executeNode(ctx, r.g.Nodes[nodeName], r.state)
+			if nr.Status == status.Completed {
+				r.state.markCompleted(nodeName)
+			}
 			mu.Lock()
 			r.result.NodeResults[nodeName] = nr
 			mu.Unlock()
@@ -238,14 +248,25 @@ type Tool[I, O any] struct {
 func (t *Tool[I, O]) Name() string                       { return t.cfg.Name }
 func (t *Tool[I, O]) IsAvailable(_ context.Context) bool { return true }
 
+// Execute runs the graph once. A node failure is returned unless the node's policy is [Continue]; unavailable nodes
+// are tolerated and left to OutputFn.
 func (t *Tool[I, O]) Execute(ctx context.Context, input I) (O, error) {
 	var zero O
 	state := NewState()
 	t.cfg.InputFn(input, state)
 
-	_, err := t.engine.ExecuteBatch(ctx, t.graph, state)
+	result, err := t.engine.ExecuteBatch(ctx, t.graph, state)
 	if err != nil {
 		return zero, err
+	}
+	var failures []error
+	for _, name := range slices.Sorted(maps.Keys(result.NodeResults)) {
+		if nr := result.NodeResults[name]; nr.Status == status.Failed && t.engine.nodeFailurePolicy(t.graph.GetNodeDef(name)) != Continue {
+			failures = append(failures, fmt.Errorf("dag: node %q failed: %w", name, nr.Error))
+		}
+	}
+	if len(failures) > 0 {
+		return zero, errors.Join(failures...)
 	}
 
 	return t.cfg.OutputFn(state)
