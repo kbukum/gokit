@@ -15,12 +15,13 @@ package main
 
 import (
     "fmt"
+    "os"
 
     "github.com/kbukum/gokit/encryption"
 )
 
 func main() {
-    svc, err := encryption.NewService("my-secret-key")
+    svc, err := encryption.NewService(os.Getenv("ENCRYPTION_PASSPHRASE")) // at least 15 bytes
     if err != nil {
         panic(err)
     }

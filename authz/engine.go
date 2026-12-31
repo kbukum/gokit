@@ -124,6 +124,9 @@ func NewEngine(roles []Role, policies []Policy) (*Engine, error) {
 	}
 	copiedPolicies := make([]Policy, len(policies))
 	for i, p := range policies {
+		if err := p.validate(); err != nil {
+			return nil, fmt.Errorf("authz: policy %q: %s", p.Name, err.Error())
+		}
 		conditions := make([]Condition, len(p.Conditions))
 		for j, condition := range p.Conditions {
 			conditions[j] = Condition{
@@ -150,9 +153,10 @@ func NewEngine(roles []Role, policies []Policy) (*Engine, error) {
 }
 
 // Authorize evaluates the request. Deny policies override allow decisions.
+// A deny policy applies unless a condition is proven false, so a missing attribute cannot disable it.
 func (e *Engine) Authorize(req Request) Decision {
 	for _, policy := range e.policies {
-		if policy.Effect == EffectDeny && policy.matches(req) {
+		if policy.Effect == EffectDeny && policy.matches(req, true) {
 			return Decision{Allowed: false, Reason: "denied by policy: " + policy.Name}
 		}
 	}
@@ -162,7 +166,7 @@ func (e *Engine) Authorize(req Request) Decision {
 	}
 
 	for _, policy := range e.policies {
-		if policy.Effect == EffectAllow && policy.matches(req) {
+		if policy.Effect == EffectAllow && policy.matches(req, false) {
 			return Decision{Allowed: true, Reason: "allowed by policy: " + policy.Name}
 		}
 	}
@@ -198,12 +202,17 @@ func (e *Engine) roleAllows(req Request, roleNames []string, visited map[string]
 	return false
 }
 
-func (p Policy) matches(req Request) bool {
+// matches reports whether p applies to req. unknown decides conditions whose attributes are missing.
+func (p Policy) matches(req Request, unknown bool) bool {
 	if !matchPolicyDimension(p.Resources, req.Resource.Type) || !matchPolicyDimension(p.Actions, req.Action) {
 		return false
 	}
 	for _, condition := range p.Conditions {
-		if !condition.matches(req) {
+		matched, known := condition.evaluate(req)
+		if !known {
+			matched = unknown
+		}
+		if !matched {
 			return false
 		}
 	}
@@ -217,35 +226,31 @@ func matchPolicyDimension(patterns []string, value string) bool {
 	return MatchAny(patterns, value)
 }
 
-func (c Condition) matches(req Request) bool {
+// evaluate reports the comparison result, and false when an attribute is missing. NewEngine validated the shape.
+func (c Condition) evaluate(req Request) (matched, known bool) {
 	actual, ok := attributeValue(req, c.Source, c.Key)
 	if !ok {
-		return false
+		return false, false
 	}
 
 	expected := c.Values
 	if c.CompareSource != "" {
 		other, found := attributeValue(req, c.CompareSource, c.CompareKey)
 		if !found {
-			return false
+			return false, false
 		}
 		expected = []string{other}
 	}
 
 	switch c.Operator {
 	case OperatorEquals:
-		return len(expected) == 1 && actual == expected[0]
+		return actual == expected[0], true
 	case OperatorNotEquals:
-		return len(expected) == 1 && actual != expected[0]
+		return actual != expected[0], true
 	case OperatorOneOf:
-		for _, value := range expected {
-			if actual == value {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(expected, actual), true
 	default:
-		return false
+		return false, false
 	}
 }
 

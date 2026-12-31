@@ -9,11 +9,15 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io"
+
+	apperrors "github.com/kbukum/gokit/errors"
 )
 
 const (
 	keySize  = 32
 	saltSize = 16
+	// minPassphrase matches the password policy's minimum length; PBKDF2 cannot save a guessable key.
+	minPassphrase = 15
 )
 
 // keyDerivation selects how each message key is derived from the configured key.
@@ -39,10 +43,20 @@ type Service struct {
 	associatedData []byte
 }
 
-// NewService creates a new encryption service with the given key.
+// NewService creates a new encryption service with a passphrase of at least 15 bytes.
 // The passphrase is stretched with PBKDF2-SHA256 using a random 16-byte salt per encryption.
 func NewService(key string) (*Service, error) {
+	if err := checkPassphrase(key); err != nil {
+		return nil, err
+	}
 	return &Service{key: []byte(key), derivation: derivePassphrase}, nil
+}
+
+func checkPassphrase(key string) error {
+	if len(key) < minPassphrase {
+		return apperrors.InvalidInput("key", fmt.Sprintf("A passphrase of at least %d bytes is required", minPassphrase))
+	}
+	return nil
 }
 
 func deriveKey(passphrase, salt []byte) ([]byte, error) {

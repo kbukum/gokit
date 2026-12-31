@@ -6,7 +6,7 @@
 //
 // # Usage
 //
-//	enc, err := encryption.New("my-secret-passphrase")
+//	enc, err := encryption.New(passphrase) // at least 15 bytes
 //	ciphertext, err := enc.Encrypt(plaintext)
 //	plaintext, err := enc.Decrypt(ciphertext)
 package encryption

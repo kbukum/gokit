@@ -292,18 +292,15 @@ func TestEngine_RoleCycleAndUnknownInherit(t *testing.T) {
 	}
 }
 
-func TestEngine_PolicyEmptyDimensionDenies(t *testing.T) {
-	engine, err := NewEngine(nil, []Policy{{
+func TestEngine_PolicyEmptyDimensionIsRejected(t *testing.T) {
+	_, err := NewEngine(nil, []Policy{{
 		Name:      "no-resources",
 		Effect:    EffectAllow,
 		Actions:   []string{"read"},
 		Resources: nil,
 	}})
-	if err != nil {
-		t.Fatalf("NewEngine: %v", err)
-	}
-	if engine.Allowed(Request{Resource: Resource{Type: "doc"}, Action: "read"}) {
-		t.Fatal("policy with empty resources must not match")
+	if err == nil {
+		t.Fatal("a policy that can never match must be rejected")
 	}
 }
 

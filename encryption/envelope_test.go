@@ -9,7 +9,7 @@ import (
 )
 
 func TestEnvelopeLayout(t *testing.T) {
-	svc, err := NewService("layout-key")
+	svc, err := NewService("layout-key-passphrase")
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -34,11 +34,11 @@ func TestEnvelopeLayout(t *testing.T) {
 }
 
 func TestDecryptRejectsWrongAlgorithm(t *testing.T) {
-	aes, err := NewService("shared-key")
+	aes, err := NewService("shared-key-passphrase")
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	cc, err := NewChaCha20("shared-key")
+	cc, err := NewChaCha20("shared-key-passphrase")
 	if err != nil {
 		t.Fatalf("NewChaCha20: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestDecryptRejectsWrongAlgorithm(t *testing.T) {
 }
 
 func TestDecryptRejectsUnsupportedVersion(t *testing.T) {
-	svc, err := NewService("ver-key")
+	svc, err := NewService("ver-key-passphrase")
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestDecryptRejectsUnsupportedVersion(t *testing.T) {
 }
 
 func TestDecryptRejectsUnsupportedAlgorithmID(t *testing.T) {
-	svc, err := NewService("alg-key")
+	svc, err := NewService("alg-key-passphrase")
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}

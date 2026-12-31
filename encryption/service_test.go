@@ -41,7 +41,7 @@ func TestRoundTrip_BinaryData(t *testing.T) {
 
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "binary-key", ac.alg)
+			enc := newEncryptor(t, "binary-key-passphrase", ac.alg)
 			ct, err := enc.Encrypt(plaintext)
 			if err != nil {
 				t.Fatalf("Encrypt: %v", err)
@@ -63,7 +63,7 @@ func TestRoundTrip_LargePayload(t *testing.T) {
 
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "large-key", ac.alg)
+			enc := newEncryptor(t, "large-key-passphrase", ac.alg)
 			ct, err := enc.Encrypt(plaintext)
 			if err != nil {
 				t.Fatalf("Encrypt: %v", err)
@@ -90,7 +90,7 @@ func TestRoundTrip_ControlCharacters(t *testing.T) {
 
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "ctrl-key", ac.alg)
+			enc := newEncryptor(t, "ctrl-key-passphrase", ac.alg)
 			for i, pt := range plaintexts {
 				ct, err := enc.Encrypt(pt)
 				if err != nil {
@@ -111,7 +111,7 @@ func TestRoundTrip_ControlCharacters(t *testing.T) {
 func TestRoundTrip_EmptyPlaintext(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "empty-key", ac.alg)
+			enc := newEncryptor(t, "empty-key-passphrase", ac.alg)
 			ct, err := enc.Encrypt("")
 			if err != nil {
 				t.Fatalf("Encrypt: %v", err)
@@ -130,7 +130,7 @@ func TestRoundTrip_EmptyPlaintext(t *testing.T) {
 func TestRoundTrip_RepeatedCycles(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "cycle-key", ac.alg)
+			enc := newEncryptor(t, "cycle-key-passphrase", ac.alg)
 			plaintext := "encrypt me many times"
 			for i := 0; i < 12; i++ {
 				ct, err := enc.Encrypt(plaintext)
@@ -154,8 +154,8 @@ func TestRoundTrip_RepeatedCycles(t *testing.T) {
 func TestWrongKey_ErrorContainsDecryptHint(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc1 := newEncryptor(t, "correct-key", ac.alg)
-			enc2 := newEncryptor(t, "wrong-key", ac.alg)
+			enc1 := newEncryptor(t, "correct-key-passphrase", ac.alg)
+			enc2 := newEncryptor(t, "wrong-key-passphrase", ac.alg)
 
 			ct, err := enc1.Encrypt("secret")
 			if err != nil {
@@ -175,8 +175,8 @@ func TestWrongKey_ErrorContainsDecryptHint(t *testing.T) {
 func TestWrongKey_DoesNotReturnGarbage(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc1 := newEncryptor(t, "key-a", ac.alg)
-			enc2 := newEncryptor(t, "key-b", ac.alg)
+			enc1 := newEncryptor(t, "key-a-passphrase", ac.alg)
+			enc2 := newEncryptor(t, "key-b-passphrase", ac.alg)
 
 			ct, _ := enc1.Encrypt("sensitive data")
 			result, err := enc2.Decrypt(ct)
@@ -196,7 +196,7 @@ func TestWrongKey_DoesNotReturnGarbage(t *testing.T) {
 func TestTamperedCiphertext_FlipBit(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "tamper-key", ac.alg)
+			enc := newEncryptor(t, "tamper-key-passphrase", ac.alg)
 			ct, _ := enc.Encrypt("do not tamper")
 			raw, _ := base64.StdEncoding.DecodeString(ct)
 
@@ -216,7 +216,7 @@ func TestTamperedCiphertext_FlipBit(t *testing.T) {
 func TestTamperedCiphertext_FlipNonceBit(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "nonce-tamper-key", ac.alg)
+			enc := newEncryptor(t, "nonce-tamper-key-passphrase", ac.alg)
 			ct, _ := enc.Encrypt("nonce tamper test")
 			raw, _ := base64.StdEncoding.DecodeString(ct)
 
@@ -235,7 +235,7 @@ func TestTamperedCiphertext_FlipNonceBit(t *testing.T) {
 func TestTamperedCiphertext_Truncated(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "trunc-key", ac.alg)
+			enc := newEncryptor(t, "trunc-key-passphrase", ac.alg)
 			ct, _ := enc.Encrypt("truncation test data")
 			raw, _ := base64.StdEncoding.DecodeString(ct)
 
@@ -252,7 +252,7 @@ func TestTamperedCiphertext_Truncated(t *testing.T) {
 func TestTamperedCiphertext_AppendedBytes(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "append-key", ac.alg)
+			enc := newEncryptor(t, "append-key-passphrase", ac.alg)
 			ct, _ := enc.Encrypt("append test")
 			raw, _ := base64.StdEncoding.DecodeString(ct)
 
@@ -270,7 +270,7 @@ func TestTamperedCiphertext_AppendedBytes(t *testing.T) {
 func TestTamperedCiphertext_FlipAuthTag(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "tag-key", ac.alg)
+			enc := newEncryptor(t, "tag-key-passphrase", ac.alg)
 			ct, _ := enc.Encrypt("auth tag test")
 			raw, _ := base64.StdEncoding.DecodeString(ct)
 
@@ -290,8 +290,8 @@ func TestTamperedCiphertext_FlipAuthTag(t *testing.T) {
 func TestKeyRotation_OldCiphertextDecryptableByOldKey(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			oldEnc := newEncryptor(t, "old-key-v1", ac.alg)
-			newEnc := newEncryptor(t, "new-key-v2", ac.alg)
+			oldEnc := newEncryptor(t, "old-key-v1-passphrase", ac.alg)
+			newEnc := newEncryptor(t, "new-key-v2-passphrase", ac.alg)
 
 			// Encrypt with old key
 			ct, _ := oldEnc.Encrypt("legacy data")
@@ -319,7 +319,7 @@ func TestKeyRotation_FallbackPattern(t *testing.T) {
 	// try the current key first, fall back to previous keys.
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			keys := []string{"key-v1", "key-v2", "key-v3"}
+			keys := []string{"key-v1-passphrase", "key-v2-passphrase", "key-v3-passphrase"}
 			encryptors := make([]Encryptor, 0, len(keys))
 			for _, k := range keys {
 				encryptors = append(encryptors, newEncryptor(t, k, ac.alg))
@@ -365,7 +365,7 @@ func TestDecryptRejectsPayloadWithoutNonce(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			enc, err := tc.new("missing-nonce")
+			enc, err := tc.new("missing-nonce-passphrase")
 			if err != nil {
 				t.Fatalf("new encryptor: %v", err)
 			}
@@ -410,7 +410,7 @@ func TestEncryptWithAEADPropagatesFactoryError(t *testing.T) {
 }
 
 func FuzzDecryptRejectsTamperedPayload(f *testing.F) {
-	svc, err := NewService("fuzz-key")
+	svc, err := NewService("fuzz-key-passphrase")
 	if err != nil {
 		f.Fatalf("NewService: %v", err)
 	}
@@ -448,11 +448,9 @@ func FuzzDecryptRejectsTamperedPayload(f *testing.F) {
 // ─── 5. Factory pattern (New + WithAlgorithm) ─────────────────────────
 
 func TestSecurity_VariousKeyLengths(t *testing.T) {
-	// PBKDF2-SHA256 stretches passphrases, so any length should work.
+	// PBKDF2-SHA256 stretches passphrases, so any length above the minimum works.
 	keys := []string{
-		"",                        // empty key
-		"a",                       // 1 byte
-		"short",                   // 5 bytes
+		strings.Repeat("x", minPassphrase),
 		strings.Repeat("x", 16),   // 16 bytes (AES-128 length)
 		strings.Repeat("x", 32),   // 32 bytes (AES-256 length)
 		strings.Repeat("x", 64),   // 64 bytes
@@ -484,7 +482,7 @@ func TestSecurity_NonceUniqueness(t *testing.T) {
 	// This verifies nonces are generated randomly and not reused.
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "nonce-test-key", ac.alg)
+			enc := newEncryptor(t, "nonce-test-key-passphrase", ac.alg)
 			seen := make(map[string]bool, 32)
 			for i := 0; i < 32; i++ {
 				ct, err := enc.Encrypt("same plaintext")
@@ -503,7 +501,7 @@ func TestSecurity_NonceUniqueness(t *testing.T) {
 func TestSecurity_CiphertextDoesNotContainPlaintext(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "no-leak-key", ac.alg)
+			enc := newEncryptor(t, "no-leak-key-passphrase", ac.alg)
 			plaintext := "SUPER_SECRET_VALUE_12345"
 			ct, _ := enc.Encrypt(plaintext)
 
@@ -525,8 +523,8 @@ func TestSecurity_DifferentKeySamePassphrase_DifferentResult(t *testing.T) {
 	// that can't be decrypted by each other.
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc1 := newEncryptor(t, "passphrase-a", ac.alg)
-			enc2 := newEncryptor(t, "passphrase-b", ac.alg)
+			enc1 := newEncryptor(t, "passphrase-a-for-tests", ac.alg)
+			enc2 := newEncryptor(t, "passphrase-b-for-tests", ac.alg)
 
 			ct1, _ := enc1.Encrypt("test")
 			ct2, _ := enc2.Encrypt("test")
@@ -546,8 +544,8 @@ func TestSecurity_SameKeySameAlgorithm_Interoperable(t *testing.T) {
 	// Two instances created with the same key should interoperate.
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc1 := newEncryptor(t, "shared-key-42", ac.alg)
-			enc2 := newEncryptor(t, "shared-key-42", ac.alg)
+			enc1 := newEncryptor(t, "shared-key-42-passphrase", ac.alg)
+			enc2 := newEncryptor(t, "shared-key-42-passphrase", ac.alg)
 
 			ct, _ := enc1.Encrypt("hello from enc1")
 			pt, err := enc2.Decrypt(ct)
@@ -566,7 +564,7 @@ func TestSecurity_SameKeySameAlgorithm_Interoperable(t *testing.T) {
 func TestEdge_DecryptEmptyString(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "edge-key", ac.alg)
+			enc := newEncryptor(t, "edge-key-passphrase", ac.alg)
 			_, err := enc.Decrypt("")
 			if err == nil {
 				t.Error("expected error decrypting empty string")
@@ -578,7 +576,7 @@ func TestEdge_DecryptEmptyString(t *testing.T) {
 func TestEdge_DecryptRandomString(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "edge-key", ac.alg)
+			enc := newEncryptor(t, "edge-key-passphrase", ac.alg)
 			_, err := enc.Decrypt("aGVsbG8gd29ybGQ=") // "hello world" in base64 — not a valid ciphertext
 			if err == nil {
 				t.Error("expected error decrypting non-ciphertext base64")
@@ -620,7 +618,7 @@ func TestEdge_UnicodeMultibyte(t *testing.T) {
 
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "unicode-key", ac.alg)
+			enc := newEncryptor(t, "unicode-key-passphrase", ac.alg)
 			for _, pt := range plaintexts {
 				ct, err := enc.Encrypt(pt)
 				if err != nil {
@@ -641,7 +639,7 @@ func TestEdge_UnicodeMultibyte(t *testing.T) {
 func TestEdge_CiphertextIsValidBase64(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "b64-key", ac.alg)
+			enc := newEncryptor(t, "b64-key-passphrase", ac.alg)
 			ct, _ := enc.Encrypt("base64 check")
 			_, err := base64.StdEncoding.DecodeString(ct)
 			if err != nil {
@@ -655,7 +653,7 @@ func TestEdge_DecryptSwappedCiphertexts(t *testing.T) {
 	// Two different plaintexts — ensure you can't swap their ciphertexts
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "swap-key", ac.alg)
+			enc := newEncryptor(t, "swap-key-passphrase", ac.alg)
 			ct1, _ := enc.Encrypt("plaintext-A")
 			ct2, _ := enc.Encrypt("plaintext-B")
 
@@ -677,7 +675,7 @@ func TestEdge_DecryptSwappedCiphertexts(t *testing.T) {
 func TestConcurrency_ParallelEncrypt(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "concurrent-key", ac.alg)
+			enc := newEncryptor(t, "concurrent-key-passphrase", ac.alg)
 			const goroutines = 8
 			var wg sync.WaitGroup
 			errs := make(chan error, goroutines)
@@ -762,7 +760,7 @@ func TestConcurrency_ParallelDecrypt(t *testing.T) {
 func TestConcurrency_MixedEncryptDecrypt(t *testing.T) {
 	for _, ac := range algorithms {
 		t.Run(ac.name, func(t *testing.T) {
-			enc := newEncryptor(t, "mixed-key", ac.alg)
+			enc := newEncryptor(t, "mixed-key-passphrase", ac.alg)
 			const goroutines = 16
 			var wg sync.WaitGroup
 			errs := make(chan error, goroutines)

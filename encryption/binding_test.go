@@ -15,7 +15,7 @@ func TestAssociatedDataBinding(t *testing.T) {
 			t.Parallel()
 			newBound := func(binding []byte) encryption.Encryptor {
 				t.Helper()
-				enc, err := encryption.New("fake-test-key", encryption.WithAlgorithm(algorithm), encryption.WithAssociatedData(binding))
+				enc, err := encryption.New("fake-test-key-passphrase", encryption.WithAlgorithm(algorithm), encryption.WithAssociatedData(binding))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -55,7 +55,7 @@ func TestAssociatedDataCopiesCallerMemory(t *testing.T) {
 	binding := []byte("original")
 	option := encryption.WithAssociatedData(binding)
 	binding[0] = 'X'
-	enc, err := encryption.New("fake-test-key", option)
+	enc, err := encryption.New("fake-test-key-passphrase", option)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestAssociatedDataCopiesCallerMemory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reader, err := encryption.New("fake-test-key", encryption.WithAssociatedData([]byte("original")))
+	reader, err := encryption.New("fake-test-key-passphrase", encryption.WithAssociatedData([]byte("original")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,11 +78,11 @@ func TestAssociatedDataEmptyMatchesUnbound(t *testing.T) {
 	for _, algorithm := range []encryption.Algorithm{encryption.AlgorithmAESGCM, encryption.AlgorithmChaCha20} {
 		t.Run(string(algorithm), func(t *testing.T) {
 			t.Parallel()
-			unbound, err := encryption.New("fake-test-key", encryption.WithAlgorithm(algorithm))
+			unbound, err := encryption.New("fake-test-key-passphrase", encryption.WithAlgorithm(algorithm))
 			if err != nil {
 				t.Fatal(err)
 			}
-			empty, err := encryption.New("fake-test-key", encryption.WithAlgorithm(algorithm), encryption.WithAssociatedData([]byte{}))
+			empty, err := encryption.New("fake-test-key-passphrase", encryption.WithAlgorithm(algorithm), encryption.WithAssociatedData([]byte{}))
 			if err != nil {
 				t.Fatal(err)
 			}
