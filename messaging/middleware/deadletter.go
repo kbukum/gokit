@@ -2,7 +2,7 @@ package middleware
 
 import (
 	"context"
-	"strconv"
+	"maps"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -10,20 +10,17 @@ import (
 	"github.com/kbukum/gokit/messaging"
 )
 
+// Headers added to a dead-lettered message.
 const (
-	redactedValue      = "<redacted>"
-	maxDLQPayloadBytes = 4096
+	HeaderDLQOriginalTopic = "x-dlq-original-topic"
+	HeaderDLQError         = "x-dlq-error"
+	HeaderDLQTimestamp     = "x-dlq-timestamp"
 )
 
-// DeadLetterEnvelope is the JSON payload written to the DLQ topic.
-type DeadLetterEnvelope struct {
-	OriginalTopic string            `json:"original_topic"`
-	Error         string            `json:"error"`
-	RetryCount    int               `json:"retry_count"`
-	Timestamp     time.Time         `json:"timestamp"`
-	Headers       map[string]string `json:"headers,omitempty"`
-	Payload       string            `json:"payload"`
-}
+const (
+	redactedValue    = "<redacted>"
+	maxDLQErrorBytes = 4096
+)
 
 // DLQOption configures a DeadLetterProducer.
 type DLQOption func(*DeadLetterProducer)
@@ -53,48 +50,27 @@ func NewDeadLetterProducer(publisher messaging.Producer, opts ...DLQOption) *Dea
 	return d
 }
 
-// Send publishes a DeadLetterEnvelope to the DLQ topic for the given message.
-// The envelope includes a redacted payload summary, redacted headers, sanitized error summary,
-// retry count (read from the "x-retry-count" header), and a UTC timestamp.
+// Send forwards the message unchanged (key, payload and headers) to the DLQ topic, so it can be replayed by publishing it
+// to the topic in [HeaderDLQOriginalTopic]. It adds the original topic, a sanitized error summary and a UTC timestamp as
+// headers. Give the DLQ topic the same access controls as its source: the payload is not redacted.
 func (d *DeadLetterProducer) Send(ctx context.Context, msg messaging.Message, originalErr error) error {
-	retryCount := 0
-	if rc, ok := msg.Headers["x-retry-count"]; ok {
-		retryCount, _ = strconv.Atoi(rc)
+	headers := maps.Clone(msg.Headers)
+	if headers == nil {
+		headers = make(map[string]string, 3)
 	}
+	headers[HeaderDLQOriginalTopic] = msg.Topic
+	headers[HeaderDLQError] = sanitizeSummary(originalErr.Error())
+	headers[HeaderDLQTimestamp] = time.Now().UTC().Format(time.RFC3339Nano)
 
-	envelope := DeadLetterEnvelope{
-		OriginalTopic: msg.Topic,
-		Error:         sanitizeSummary(originalErr.Error()),
-		RetryCount:    retryCount,
-		Timestamp:     time.Now().UTC(),
-		Headers:       redactHeaders(msg.Headers),
-		Payload:       summarizePayloadBytes(msg.Payload),
-	}
-
-	dlqTopic := msg.Topic + d.suffix
-	key := msg.Key
-	if key == "" {
-		key = "dlq"
-	}
-
-	return d.publisher.PublishJSON(ctx, dlqTopic, key, envelope)
+	return d.publisher.Send(ctx, messaging.Message{
+		Topic:   msg.Topic + d.suffix,
+		Key:     msg.Key,
+		Payload: msg.Payload,
+		Headers: headers,
+	})
 }
 
-func redactHeaders(headers map[string]string) map[string]string {
-	if len(headers) == 0 {
-		return nil
-	}
-	out := make(map[string]string, len(headers))
-	for key, value := range headers {
-		if isSensitiveKey(key) || containsSensitiveMarker(value) {
-			out[key] = redactedValue
-			continue
-		}
-		out[key] = value
-	}
-	return out
-}
-
+// sanitizeSummary redacts error text that mentions credentials and bounds the rest.
 func sanitizeSummary(value string) string {
 	if containsSensitiveMarker(value) {
 		return redactedValue
@@ -102,21 +78,11 @@ func sanitizeSummary(value string) string {
 	return truncateStringBytes(value)
 }
 
-func summarizePayloadBytes(payload []byte) string {
-	if containsSensitiveMarkerBytes(payload) {
-		return redactedValue
-	}
-	if len(payload) <= maxDLQPayloadBytes {
-		return string(payload)
-	}
-	return string(payload[:maxDLQPayloadBytes]) + "…"
-}
-
 func truncateStringBytes(value string) string {
-	if len(value) <= maxDLQPayloadBytes {
+	if len(value) <= maxDLQErrorBytes {
 		return value
 	}
-	limit := maxDLQPayloadBytes
+	limit := maxDLQErrorBytes
 	for limit > 0 && !utf8.RuneStart(value[limit]) {
 		limit--
 	}
@@ -124,10 +90,6 @@ func truncateStringBytes(value string) string {
 		return "…"
 	}
 	return value[:limit] + "…"
-}
-
-func isSensitiveKey(key string) bool {
-	return containsSensitiveMarker(key)
 }
 
 func containsSensitiveMarker(value string) bool {
@@ -138,52 +100,4 @@ func containsSensitiveMarker(value string) bool {
 		}
 	}
 	return false
-}
-
-func containsSensitiveMarkerBytes(value []byte) bool {
-	for _, marker := range sensitiveMarkers() {
-		if containsASCIIFold(value, marker) {
-			return true
-		}
-	}
-	return false
-}
-
-func containsASCIIFold(value []byte, marker string) bool {
-	if marker == "" {
-		return true
-	}
-	if len(value) < len(marker) {
-		return false
-	}
-	first := marker[0]
-	for offset := 0; offset <= len(value)-len(marker); offset++ {
-		if lowerASCII(value[offset]) != first {
-			continue
-		}
-		if hasASCIIFoldPrefix(value[offset:], marker) {
-			return true
-		}
-	}
-	return false
-}
-
-func hasASCIIFoldPrefix(value []byte, marker string) bool {
-	for i := range marker {
-		if lowerASCII(value[i]) != marker[i] {
-			return false
-		}
-	}
-	return true
-}
-
-func lowerASCII(value byte) byte {
-	if value >= 'A' && value <= 'Z' {
-		return value + ('a' - 'A')
-	}
-	return value
-}
-
-func sensitiveMarkers() []string {
-	return []string{"authorization", "cookie", "token", "secret", "password", "credential", "api-key", "apikey"}
 }

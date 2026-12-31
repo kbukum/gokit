@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **messaging**: `DeadLetterProducer` publishes the original message with `x-dlq-*` headers instead of a redacted `DeadLetterEnvelope`; restrict DLQ topics like their sources. `BatchProducer.Send` returns `ErrBatchPending` when a triggered flush fails and rejects messages while a full batch is pending; closed producers return `ErrClosed`. `bridge.ConsumerAsStream` acknowledges on the next `Next`.
 - **dataset**: `manifest.CacheStatusFor` takes only the name and configuration, and partial sources are no longer promoted to done near their ceiling. A failed resumable source now publishes its items. `record.FileTarget` appends to an existing file.
 - **httpclient**: retries apply only to idempotent methods, or requests marked `Request.Idempotent` (`WithIdempotent`), and never to `io.Reader` bodies.
 - **resilience**: typed client errors no longer count against circuit breakers; set `CircuitBreakerConfig.IsFailure` to change that.
@@ -192,6 +193,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Fixed
 
+- **messaging**: failed redeliveries are no longer dropped by deduplication, dead letters can be replayed, batches survive publish failures and the batch timer keeps firing, bridged consumers neither acknowledge early nor report errors as end of stream, and shutdown no longer dead-letters messages.
 - **dataset**: resumed runs no longer skip items that were never published, later runs no longer overwrite earlier records, and a canceled collection returns an error.
 - **httpclient**: a retried POST no longer repeats side effects, and a retry can no longer send an empty body that the server accepts as success.
 - **resilience / httpclient**: 404s and other client errors no longer open circuit breakers.
