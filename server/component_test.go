@@ -36,8 +36,8 @@ func TestComponentDescribeAndRoutes(t *testing.T) {
 	if len(comp.Routes()) == 0 {
 		t.Fatalf("expected routes")
 	}
-	if h := comp.Health(context.Background()); h.Status != component.StatusHealthy {
-		t.Fatalf("health = %v", h.Status)
+	if h := comp.Health(context.Background()); h.Status != component.StatusUnhealthy {
+		t.Fatalf("health before Start = %v", h.Status)
 	}
 }
 

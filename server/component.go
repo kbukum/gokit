@@ -71,21 +71,25 @@ func (sc *Component) DrainPhase() component.DrainPhase       { return component.
 func (sc *Component) ShutdownPhase() component.ShutdownPhase { return component.PhaseAdmin }
 func (sc *Component) Drain(ctx context.Context) error        { return sc.server.drain(ctx) }
 
-// Health returns the health status of the server.
+// Health is healthy while the server is serving and not shutting down.
 func (sc *Component) Health(ctx context.Context) component.Health {
 	sc.server.admissionMu.Lock()
-	closing := sc.server.closing
+	closing, serving := sc.server.closing, sc.server.serving
 	sc.server.admissionMu.Unlock()
-	if sc.server.httpServer != nil && !closing {
+	if serving && !closing {
 		return component.Health{
 			Name:   sc.name,
 			Status: component.StatusHealthy,
 		}
 	}
+	message := "HTTP server is not serving"
+	if closing {
+		message = "HTTP server is shutting down"
+	}
 	return component.Health{
 		Name:    sc.name,
 		Status:  component.StatusUnhealthy,
-		Message: "HTTP server not initialized",
+		Message: message,
 	}
 }
 
