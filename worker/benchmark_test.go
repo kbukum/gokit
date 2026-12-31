@@ -5,17 +5,6 @@ import (
 	"testing"
 )
 
-func BenchmarkSchedulerDispatchRoundRobin(b *testing.B) {
-	b.ReportAllocs()
-	d := newDispatcher(RoundRobin)
-	stats := make([]workerStats, 16)
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		_ = d.next(stats)
-	}
-}
-
 func BenchmarkPoolSubmitHotPath(b *testing.B) {
 	b.ReportAllocs()
 	h := HandlerFunc[int, int](func(ctx context.Context, task int, emit func(Event[int])) error {

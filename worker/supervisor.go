@@ -36,12 +36,9 @@ func (c SupervisorConfig) withDefaults() SupervisorConfig {
 
 // supervisor monitors worker health, tracks per-worker panic counts, and enforces failure policies.
 //
-// Design: worker goroutines catch panics per-task and survive —
-// the goroutine keeps processing the next task from its channel.
-// The supervisor tracks failure counts per worker
-// and can mark a worker as unhealthy when it exceeds MaxRestarts.
-// This avoids the complexity of goroutine replacement while still providing supervision visibility
-// and policy enforcement.
+// Design: worker goroutines catch panics per-task, so a healthy worker keeps taking tasks from the shared queue.
+// The supervisor tracks failure counts per worker and marks a worker unhealthy when it exceeds MaxRestarts (or, with
+// RestartNever, panics once); that worker stops taking tasks.
 type supervisor[I, O any] struct {
 	pool *Pool[I, O]
 	cfg  SupervisorConfig
@@ -84,11 +81,15 @@ func (s *supervisor[I, O]) run(ctx context.Context) {
 // The supervisor tracks the crash count and marks the worker unhealthy when it exceeds MaxRestarts.
 func (s *supervisor[I, O]) reportCrash(workerIdx int, reason any) {
 	s.mu.Lock()
+	accepting := s.acceptsLocked(workerIdx)
 	s.panics[workerIdx]++
 	count := s.panics[workerIdx]
 	exceeded := s.cfg.MaxRestarts > 0 && count >= s.cfg.MaxRestarts
 	if exceeded {
 		s.alive[workerIdx] = false
+	}
+	if accepting && !s.acceptsLocked(workerIdx) {
+		s.pool.healthy.Add(-1)
 	}
 	s.mu.Unlock()
 
@@ -101,12 +102,14 @@ func (s *supervisor[I, O]) reportCrash(workerIdx int, reason any) {
 	}
 }
 
-// shouldAcceptTask returns whether a supervised worker should process tasks.
-// Workers marked unhealthy by the supervisor are skipped by dispatch.
+// shouldAcceptTask returns whether a supervised worker should keep taking tasks.
 func (s *supervisor[I, O]) shouldAcceptTask(workerIdx int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.acceptsLocked(workerIdx)
+}
 
+func (s *supervisor[I, O]) acceptsLocked(workerIdx int) bool {
 	if s.cfg.RestartPolicy == RestartNever && s.panics[workerIdx] > 0 {
 		return false
 	}

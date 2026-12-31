@@ -17,7 +17,6 @@ type PoolConfig struct {
 	Overflow    OverflowPolicy    `yaml:"overflow"     mapstructure:"overflow"`     // block | reject | drop_oldest (default: block)
 	EventBuffer int               `yaml:"event_buffer" mapstructure:"event_buffer"` // data events per task (default: 64), plus one overflow control slot
 	GracePeriod time.Duration     `yaml:"grace_period" mapstructure:"grace_period"` // shutdown grace (default: 5s)
-	Dispatch    DispatchStrategy  `yaml:"dispatch"     mapstructure:"dispatch"`     // round_robin | least_loaded (default: round_robin)
 	Supervisor  *SupervisorConfig `yaml:"supervisor,omitempty" mapstructure:"supervisor"`
 }
 
@@ -54,17 +53,20 @@ type taskEnvelope[I, O any] struct {
 	ctx    context.Context
 }
 
-// Pool manages a fixed set of worker goroutines executing a Handler.
-type Pool[I, O any] struct {
-	handler  Handler[I, O]
-	cfg      PoolConfig
-	dispatch dispatcher
+// workerStats tracks per-worker load.
+type workerStats struct {
+	active atomic.Int32 // number of tasks currently executing
+}
 
-	// Shared queue is the pool-wide bounded backlog.
-	// Affinity channels are size-1 supervisor steering hints for healthy workers.
-	queue      chan taskEnvelope[I, O]
-	affinities []chan taskEnvelope[I, O]
-	stats      []workerStats
+// Pool manages a fixed set of worker goroutines executing a Handler. Workers share one bounded queue; a supervised worker
+// that becomes unhealthy stops taking tasks.
+type Pool[I, O any] struct {
+	handler Handler[I, O]
+	cfg     PoolConfig
+
+	queue   chan taskEnvelope[I, O]
+	stats   []workerStats
+	healthy atomic.Int64 // supervised workers still taking tasks
 
 	// Aggregated event channel from all workers
 	events *eventQueue[O]
@@ -99,9 +101,7 @@ func NewPool[I, O any](handler Handler[I, O], cfg PoolConfig) *Pool[I, O] {
 	p := &Pool[I, O]{
 		handler:      handler,
 		cfg:          cfg,
-		dispatch:     newDispatcher(cfg.Dispatch),
 		queue:        make(chan taskEnvelope[I, O], cfg.QueueSize),
-		affinities:   make([]chan taskEnvelope[I, O], cfg.Size),
 		stats:        make([]workerStats, cfg.Size),
 		events:       newEventQueue[O](cfg.EventBuffer * cfg.Size),
 		acceptCancel: acceptCancel,
@@ -109,10 +109,7 @@ func NewPool[I, O any](handler Handler[I, O], cfg PoolConfig) *Pool[I, O] {
 		cancel:       cancel,
 		poolCtx:      poolCtx,
 	}
-
-	for i := range cfg.Size {
-		p.affinities[i] = make(chan taskEnvelope[I, O], 1)
-	}
+	p.healthy.Store(int64(cfg.Size))
 
 	if cfg.Supervisor != nil {
 		p.supervisor = newSupervisor(p, *cfg.Supervisor)
@@ -140,7 +137,7 @@ func (p *Pool[I, O]) Submit(ctx context.Context, task I) (*TaskHandle[O], error)
 	env := taskEnvelope[I, O]{task: task, handle: handle, ctx: taskCtx}
 
 	p.mu.Lock()
-	if p.stopped.Load() || p.acceptCtx.Err() != nil {
+	if p.stopped.Load() || p.acceptCtx.Err() != nil || p.healthy.Load() == 0 {
 		p.mu.Unlock()
 		release()
 		return nil, p.stoppedError()
@@ -152,21 +149,7 @@ func (p *Pool[I, O]) Submit(ctx context.Context, task I) (*TaskHandle[O], error)
 	p.mu.Unlock()
 	defer p.submitWg.Done()
 
-	var (
-		submitted *TaskHandle[O]
-		err       error
-	)
-	if p.supervisor == nil {
-		submitted, err = p.enqueue(ctx, env)
-	} else {
-		idx := p.pickWorkerForRouting()
-		if idx < 0 {
-			release()
-			p.taskWg.Done()
-			return nil, fmt.Errorf("worker: pool %q has no healthy workers", p.cfg.Name)
-		}
-		submitted, err = p.enqueueAffinity(ctx, idx, env)
-	}
+	submitted, err := p.enqueue(ctx, env)
 	if err != nil {
 		release()
 		p.taskWg.Done()
@@ -244,7 +227,6 @@ func (p *Pool[I, O]) Stats() PoolStats {
 	queued := len(p.queue)
 	for i := range p.stats {
 		active += int(p.stats[i].active.Load())
-		queued += len(p.affinities[i])
 	}
 
 	return PoolStats{
@@ -257,27 +239,6 @@ func (p *Pool[I, O]) Stats() PoolStats {
 	}
 }
 
-// pickWorkerForRouting picks a healthy worker for supervisor affinity routing.
-// Without a supervisor, the shared queue provides fairness and dispatch is skipped.
-func (p *Pool[I, O]) pickWorkerForRouting() int {
-	if p.supervisor == nil {
-		return -1
-	}
-
-	idx := p.dispatch.next(p.stats)
-	if p.supervisor.shouldAcceptTask(idx) {
-		return idx
-	}
-
-	for i := range p.cfg.Size {
-		candidate := (idx + i + 1) % p.cfg.Size
-		if p.supervisor.shouldAcceptTask(candidate) {
-			return candidate
-		}
-	}
-	return -1
-}
-
 // runWorker is the goroutine loop for a single worker. If a supervisor is configured,
 // panics are caught per-task, the task is failed,
 // and the supervisor is notified to decide whether to keep the worker alive.
@@ -285,28 +246,31 @@ func (p *Pool[I, O]) runWorker(idx int) {
 	defer p.wg.Done()
 
 	workerID := fmt.Sprintf("%s-w%d", p.cfg.Name, idx)
-	affinity := p.affinities[idx]
-	queue := p.queue
 
 	for {
 		select {
 		case <-p.poolCtx.Done():
 			return
-		case env := <-affinity:
+		case env := <-p.queue:
 			p.runEnvelope(workerID, idx, env)
-			continue
-		default:
 		}
-
-		select {
-		case <-p.poolCtx.Done():
+		if p.supervisor != nil && !p.supervisor.shouldAcceptTask(idx) {
+			p.retire()
 			return
-		case env := <-affinity:
-			p.runEnvelope(workerID, idx, env)
-		case env := <-queue:
-			p.runEnvelope(workerID, idx, env)
 		}
 	}
+}
+
+// retire runs when a worker stops taking tasks. With none left, the pool stops accepting tasks and fails the queued ones.
+func (p *Pool[I, O]) retire() {
+	if p.healthy.Load() > 0 {
+		return
+	}
+	p.mu.Lock()
+	p.acceptCancel()
+	p.mu.Unlock()
+	p.submitWg.Wait()
+	p.drainChannel(p.queue, p.stoppedError())
 }
 
 func (p *Pool[I, O]) runEnvelope(workerID string, idx int, env taskEnvelope[I, O]) {
@@ -319,9 +283,6 @@ func (p *Pool[I, O]) runEnvelope(workerID string, idx int, env taskEnvelope[I, O
 func (p *Pool[I, O]) drainPending(err error) {
 	if err == nil {
 		err = context.Canceled
-	}
-	for _, ch := range p.affinities {
-		p.drainChannel(ch, err)
 	}
 	p.drainChannel(p.queue, err)
 }
@@ -342,6 +303,9 @@ func (p *Pool[I, O]) drainChannel(ch chan taskEnvelope[I, O], err error) {
 }
 
 func (p *Pool[I, O]) stoppedError() error {
+	if p.supervisor != nil && p.healthy.Load() == 0 {
+		return fmt.Errorf("worker: pool %q has no healthy workers", p.cfg.Name)
+	}
 	return fmt.Errorf("worker: pool %q is stopped", p.cfg.Name)
 }
 

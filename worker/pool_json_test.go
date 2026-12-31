@@ -7,7 +7,7 @@ import (
 )
 
 // TestPoolConfigGoldenJSON locks the wire form of a PoolConfig: snake_case keys, the
-// grace period as a lossless duration string, and snake_case dispatch/overflow enums.
+// grace period as a lossless duration string, and snake_case overflow enum.
 func TestPoolConfigGoldenJSON(t *testing.T) {
 	t.Parallel()
 
@@ -17,7 +17,6 @@ func TestPoolConfigGoldenJSON(t *testing.T) {
 		QueueSize:   256,
 		EventBuffer: 64,
 		GracePeriod: 3601 * time.Second,
-		Dispatch:    RoundRobin,
 		Overflow:    OverflowReject,
 	}
 	raw, err := json.Marshal(cfg)
@@ -25,7 +24,7 @@ func TestPoolConfigGoldenJSON(t *testing.T) {
 		t.Fatalf("marshal: %v", err)
 	}
 	const want = `{"name":"ingest","size":8,"queue_size":256,"event_buffer":64,` +
-		`"grace_period":"3601s","dispatch":"round_robin","overflow":"reject"}`
+		`"grace_period":"3601s","overflow":"reject"}`
 	if string(raw) != want {
 		t.Fatalf("pool config JSON = %s, want %s", raw, want)
 	}
@@ -42,7 +41,6 @@ func TestPoolConfigRoundTrip(t *testing.T) {
 		QueueSize:   128,
 		EventBuffer: 32,
 		GracePeriod: 90 * time.Second,
-		Dispatch:    LeastLoaded,
 		Overflow:    OverflowDropOldest,
 	}
 	data, err := json.Marshal(in)
@@ -69,7 +67,6 @@ func TestPoolConfigRoundTripWithSupervisor(t *testing.T) {
 		QueueSize:   128,
 		EventBuffer: 32,
 		GracePeriod: 5 * time.Second,
-		Dispatch:    RoundRobin,
 		Overflow:    OverflowBlock,
 		Supervisor: &SupervisorConfig{
 			RestartPolicy:  RestartOnFailure,
