@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **config**: only variables prefixed with the service name (`MY_SERVICE_...`, or `WithEnvPrefix`) override configuration, including `.env` values, and the implicit profile comes from `<PREFIX>_ENVIRONMENT`.
 - **agent**: `Run` returns history save failures, joined with any run error. Memory policies and `SlidingWindowStore` may keep more than their limit to keep tool exchanges whole.
 - **dag/cascade**: `Execute` returns `(result, trace, error)`; `CascadeTrace.Error` is replaced by `StageErrors`. Any node failure fails a stage without `ContinueWithPartial`, and a partial stage with no successful node fails.
 - **stream**: canceled concurrent and time-aware operators return the context error instead of ending cleanly, failures stop `Merge` and `Parallel`, `Batch`'s timeout counts from the first value and applies while the source is idle, `SlidingWindow` rejects non-positive durations and emits trailing windows.
@@ -199,6 +200,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Fixed
 
+- **config**: ambient variables such as `PATH` or `NAME` can no longer override configuration files.
 - **agent**: stopped runs and compaction no longer leave tool calls without results, and history save failures are no longer ignored.
 - **dag/cascade**: failed or empty stages no longer overwrite earlier results with zero values or report success.
 - **stream**: operators no longer close a source while its `Next` runs, report truncated streams as success, or swallow source and close errors.

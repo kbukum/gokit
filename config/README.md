@@ -54,7 +54,8 @@ fmt.Printf("Running %s on %s:%d in %s mode\n",
 | `Resolver` | Resolves config and .env file paths |
 | `WithConfigFile()` | Option to specify a config file path; it must exist |
 | `WithEnvFile()` | Option to specify a .env file path; it must exist |
-| `WithProfile()` | Option to load a profile env file; a named profile must exist, an `ENVIRONMENT`-derived one is optional |
+| `WithProfile()` | Option to load a profile env file; a named profile must exist, a `<PREFIX>_ENVIRONMENT`-derived one is optional |
+| `WithEnvPrefix()` | Replace the service-name prefix of overriding environment variables |
 | `WithProfileDir()` | Option to make one directory the only place searched for `<profile>.env` |
 | `WithoutDiscovery()` | Option to skip the working-directory search, so only explicit inputs load |
 | `ErrFileNotFound` / `ErrInvalidProfile` | Errors for a missing explicit input or a profile name outside `^[a-z0-9][a-z0-9_-]*$` |
@@ -71,6 +72,8 @@ fmt.Printf("Running %s on %s:%d in %s mode\n",
 2. Profile env file (`config/profiles/{profile}.env`)
 3. `.env` file
 4. Environment variables
+
+Only variables carrying the service prefix override configuration, including those set by env files: for `LoadConfig("my-service", ...)`, `MY_SERVICE_PORT` sets `port` and `MY_SERVICE_HTTP_MAX_BYTES` sets `http.max_bytes`. `WithEnvPrefix()` replaces the prefix. Ambient variables such as `NAME` or `PATH` are ignored.
 
 **Explicit inputs fail loudly:** a missing explicit file or named profile returns `ErrFileNotFound` instead of falling back to defaults. Discovered files stay optional. Env files are loaded into the process environment and never override a variable that is already set.
 
