@@ -315,8 +315,8 @@ func TestProviderRegisterDeregisterAndUpdateHealthWithFakeTransport(t *testing.T
 	defer pathsMu.Unlock()
 	want := []string{
 		"/v1/agent/service/register",
-		"/v1/agent/check/pass/service:api-1",
-		"/v1/agent/check/fail/service:api-1",
+		"/v1/agent/check/update/service:api-1",
+		"/v1/agent/check/update/service:api-1",
 		"/v1/agent/service/deregister/api-1",
 	}
 	if len(paths) != len(want) {

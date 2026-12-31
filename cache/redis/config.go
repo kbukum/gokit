@@ -58,6 +58,10 @@ type Config struct {
 
 	// ConnMaxLifetime is the maximum time a connection may be reused (e.g. "30m"). 0 means no limit.
 	ConnMaxLifetime string `yaml:"max_conn_age" mapstructure:"max_conn_age"`
+
+	// DefaultTTL applies when Set is called with a zero TTL; zero means no expiry. A cache registry's default_ttl fills
+	// it when unset.
+	DefaultTTL time.Duration `yaml:"default_ttl" mapstructure:"default_ttl"`
 }
 
 // ApplyDefaults sets sensible defaults for zero-valued fields.
@@ -98,6 +102,9 @@ func (c *Config) Validate() error {
 	}
 	if c.PoolSize <= 0 {
 		return fmt.Errorf("pool_size must be > 0")
+	}
+	if c.DefaultTTL < 0 {
+		return fmt.Errorf("default_ttl must be >= 0")
 	}
 	if _, err := time.ParseDuration(c.DialTimeout); err != nil {
 		return fmt.Errorf("invalid dial_timeout %q: %w", c.DialTimeout, err)
