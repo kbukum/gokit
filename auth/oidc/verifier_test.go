@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	gojwt "github.com/golang-jwt/jwt/v5"
+
 	"github.com/kbukum/gokit/auth/oidc"
 )
 
@@ -491,8 +493,8 @@ func TestVerifier_Verify_ES256(t *testing.T) {
 		"exp": float64(time.Now().Add(time.Hour).Unix()),
 	})
 	signingInput := base64.RawURLEncoding.EncodeToString(hdr) + "." + base64.RawURLEncoding.EncodeToString(pl)
-	h := sha256.Sum256([]byte(signingInput))
-	sig, err := ecdsa.SignASN1(rand.Reader, priv, h[:])
+	// Sign with golang-jwt, an independent JWS implementation that emits R || S.
+	sig, err := gojwt.SigningMethodES256.Sign(signingInput, priv)
 	if err != nil {
 		t.Fatalf("ec sign: %v", err)
 	}

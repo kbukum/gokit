@@ -282,15 +282,24 @@ func verifyRSA(input string, sig []byte, key crypto.PublicKey, hashAlg crypto.Ha
 	return rsa.VerifyPKCS1v15(rsaKey, hashAlg, h.Sum(nil), sig)
 }
 
+// verifyECDSA checks a JWS ECDSA signature, which is the fixed-width concatenation R || S (RFC 7518 §3.4).
 func verifyECDSA(input string, sig []byte, key crypto.PublicKey, hashAlg crypto.Hash) error {
 	ecKey, ok := key.(*ecdsa.PublicKey)
 	if !ok {
 		return errors.New("expected ECDSA public key")
 	}
+	if ecKey.Curve != elliptic.P256() {
+		return errors.New("ES256 requires a P-256 key")
+	}
+	size := (ecKey.Curve.Params().BitSize + 7) / 8
+	if len(sig) != 2*size {
+		return errors.New("ECDSA signature verification failed")
+	}
 	h := hashFunc(hashAlg)
 	h.Write([]byte(input))
 
-	if !ecdsa.VerifyASN1(ecKey, h.Sum(nil), sig) {
+	r, s := new(big.Int).SetBytes(sig[:size]), new(big.Int).SetBytes(sig[size:])
+	if !ecdsa.Verify(ecKey, h.Sum(nil), r, s) {
 		return errors.New("ECDSA signature verification failed")
 	}
 	return nil
