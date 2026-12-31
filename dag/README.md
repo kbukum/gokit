@@ -83,6 +83,8 @@ tool := dag.AsTool[Input, Output](engine, graph, dag.ToolConfig[Input, Output]{
 result, err := tool.Execute(ctx, myInput)
 ```
 
+`Execute` returns a node failure unless that node's policy is `continue`; unavailable optional nodes are left to `OutputFn`. The engine returns the context error when a run is canceled, even during its last level.
+
 ## YAML Pipeline Definitions
 
 ```yaml
@@ -103,6 +105,8 @@ loader := dag.NewFilePipelineLoader("./pipelines")
 pipeline, _ := loader.Load("full-process")
 graph, _ := dag.ResolvePipeline(pipeline, registry, loader)
 ```
+
+`Load` takes a file name (not a path), searches each directory and its subdirectories for `name.yaml` or `name.yml`, and reports a file that cannot be parsed instead of skipping it.
 
 ### Optional Nodes & Error Policies
 

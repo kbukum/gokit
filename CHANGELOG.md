@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **dag**: `Tool.Execute` returns node failures (unless the node continues), a run canceled during its last level returns the context error, and pipeline loaders reject path names and report parse errors.
 - **stateful**: `Accumulator.Close` and `Manager.Close` take a context and deliver remaining values; automatic flush failures return `ErrFlushFailed` and keep the values, and nothing is auto-removed without `OnFlush`.
 - **worker**: `DispatchStrategy` and `PoolConfig.Dispatch` are removed; supervised workers share the pool queue, unhealthy ones stop taking tasks, and with none left queued tasks fail.
 - **provider**: `ResilienceState` and `ExecuteWithResilience` are removed; `BuildResilience` returns a `*resilience.Policy`. Cancellation errors are no longer wrapped as timeouts, and invalid configuration is rejected by `Policy.Validate`.
@@ -204,6 +205,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Fixed
 
+- **dag**: dependents of upstreams completed in earlier cycles are no longer skipped, failures and cancellation are no longer reported as success, and nested pipeline files are found.
 - **stateful**: values are no longer dropped by failed flushes, expiry or close, and `Manager.Append` no longer fails on an accumulator that just expired.
 - **worker**: supervised pools no longer strand a task behind a busy worker or run tasks on unhealthy workers.
 - **resilience / provider**: rate limits below one per second no longer block every call, client errors are no longer retried, and concurrent `Stateful` calls no longer lose updates.

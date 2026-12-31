@@ -9,11 +9,25 @@ import (
 type State struct {
 	mu   sync.RWMutex
 	data map[string]any
+	// completed records nodes that succeeded in any cycle run against this state.
+	completed map[string]bool
 }
 
 // NewState creates a new empty State.
 func NewState() *State {
-	return &State{data: make(map[string]any)}
+	return &State{data: make(map[string]any), completed: make(map[string]bool)}
+}
+
+func (s *State) markCompleted(node string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.completed[node] = true
+}
+
+func (s *State) hasCompleted(node string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.completed[node]
 }
 
 // Get retrieves a value by key. Returns false if the key does not exist.

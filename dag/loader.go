@@ -1,9 +1,13 @@
 package dag
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -23,27 +27,52 @@ func NewFilePipelineLoader(dirs ...string) PipelineLoader {
 	return &FilePipelineLoader{dirs: dirs}
 }
 
-// Load searches for a pipeline YAML file by name across configured directories.
-// It searches for {name}.yaml and {name}.yml in each directory (recursively).
+// Load searches for {name}.yaml or {name}.yml in each configured directory, directly first and then in subdirectories
+// in lexical order. name is a file name, not a path. A matching file that cannot be read or parsed is an error.
 func (l *FilePipelineLoader) Load(name string) (*Pipeline, error) {
+	if !filepath.IsLocal(name) || strings.ContainsAny(name, `/\`) {
+		return nil, fmt.Errorf("dag: invalid pipeline name %q", name)
+	}
 	for _, dir := range l.dirs {
-		for _, ext := range []string{".yaml", ".yml"} {
-			// Try direct path first
-			path := filepath.Join(dir, name+ext)
-			if p, err := loadPipelineFile(path); err == nil {
-				return p, nil
-			}
-
-			// Search subdirectories
-			matches, _ := filepath.Glob(filepath.Join(dir, "**", name+ext))
-			for _, match := range matches {
-				if p, err := loadPipelineFile(match); err == nil {
-					return p, nil
-				}
-			}
+		path, err := findPipeline(dir, name)
+		if err != nil {
+			return nil, fmt.Errorf("dag: searching %s: %w", dir, err)
+		}
+		if path != "" {
+			return loadPipelineFile(path)
 		}
 	}
 	return nil, fmt.Errorf("dag: pipeline %q not found in %v", name, l.dirs)
+}
+
+// findPipeline returns the path of name's definition under dir, or "" when there is none.
+func findPipeline(dir, name string) (string, error) {
+	files := []string{name + ".yaml", name + ".yml"}
+	for _, file := range files {
+		path := filepath.Join(dir, file)
+		_, err := os.Stat(path)
+		if err == nil {
+			return path, nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+	}
+	var found string
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && slices.Contains(files, d.Name()) {
+			found = path
+			return fs.SkipAll
+		}
+		return nil
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	return found, err
 }
 
 func loadPipelineFile(path string) (*Pipeline, error) {
@@ -58,13 +87,14 @@ func loadPipelineFile(path string) (*Pipeline, error) {
 	return &p, nil
 }
 
-// LoadPipeline loads a pipeline from explicit file paths. It tries each path until one succeeds.
+// LoadPipeline loads a pipeline from the first of the given files that exists.
 func LoadPipeline(name string, paths ...string) (*Pipeline, error) {
 	for _, path := range paths {
 		p, err := loadPipelineFile(path)
-		if err == nil {
-			return p, nil
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
 		}
+		return p, err
 	}
 	return nil, fmt.Errorf("dag: pipeline %q not found in provided paths", name)
 }
