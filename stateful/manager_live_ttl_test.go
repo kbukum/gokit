@@ -21,7 +21,7 @@ func TestManager_LiveTTLCleanup(t *testing.T) {
 		},
 		30*time.Millisecond,
 	)
-	defer mgr.Close()
+	defer mgr.Close(context.Background())
 
 	if err := mgr.Append(context.Background(), "session", 1); err != nil {
 		t.Fatalf("append failed: %v", err)

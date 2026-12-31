@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -24,7 +25,6 @@ type Manager[K comparable, V any] struct {
 	closed       bool
 	lastErr      error
 	stopOnce     sync.Once
-	teardownOnce sync.Once
 }
 
 // NewManager creates a manager that uses the factory function to create accumulators on demand.
@@ -91,12 +91,12 @@ func (m *Manager[K, V]) GetOrCreate(key K) *Accumulator[V] {
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
-		m.recordCloseErr(acc.Close())
+		m.recordCloseErr(acc.discard())
 		return acc
 	}
 	if existing, ok := m.accumulators[key]; ok {
 		m.mu.Unlock()
-		m.recordCloseErr(acc.Close())
+		m.recordCloseErr(acc.discard())
 		return existing
 	}
 	m.accumulators[key] = acc
@@ -118,10 +118,22 @@ func (m *Manager[K, V]) recordCloseErr(err error) {
 }
 
 // Append appends a value to the accumulator for the given key.
-// Creates the accumulator if it doesn't exist.
+// Creates the accumulator if it doesn't exist, replacing one that expired meanwhile.
 func (m *Manager[K, V]) Append(ctx context.Context, key K, value V) error {
-	acc := m.GetOrCreate(key)
-	return acc.Append(ctx, value)
+	for attempt := 1; ; attempt++ {
+		acc := m.GetOrCreate(key)
+		err := acc.Append(ctx, value)
+		if !errors.Is(err, ErrAccumulatorClosed) || m.isClosed() || attempt == 3 {
+			return err
+		}
+		m.forget(key, acc)
+	}
+}
+
+func (m *Manager[K, V]) isClosed() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.closed
 }
 
 // Flush manually flushes the accumulator for the given key.
@@ -134,7 +146,7 @@ func (m *Manager[K, V]) Flush(ctx context.Context, key K) ([]V, error) {
 	return acc.Flush(ctx)
 }
 
-// Delete removes an accumulator by key. Closes the accumulator's resources.
+// Delete removes an accumulator by key, discarding values not yet delivered, and closes its resources.
 // Returns false if the key didn't exist.
 func (m *Manager[K, V]) Delete(key K) bool {
 	m.mu.Lock()
@@ -146,28 +158,19 @@ func (m *Manager[K, V]) Delete(key K) bool {
 	delete(m.accumulators, key)
 	m.mu.Unlock()
 
-	m.recordCloseErr(acc.Close())
+	m.recordCloseErr(acc.discard())
 	return true
 }
 
-// deleteMatching removes key only if it currently maps to acc, closing that
-// accumulator. It guards against an ABA race: between a caller snapshotting an
-// accumulator and deleting it, another goroutine may delete and recreate a
-// different accumulator under the same key. Comparing the live map value with
-// the captured pointer under the lock ensures cleanup never removes or closes a
-// replacement. Returns false when the key is absent or holds a different
-// accumulator.
-func (m *Manager[K, V]) deleteMatching(key K, acc *Accumulator[V]) bool {
+// forget removes key only if it still maps to acc, so a concurrently created replacement is kept.
+func (m *Manager[K, V]) forget(key K, acc *Accumulator[V]) bool {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	current, ok := m.accumulators[key]
 	if !ok || current != acc {
-		m.mu.Unlock()
 		return false
 	}
 	delete(m.accumulators, key)
-	m.mu.Unlock()
-
-	m.recordCloseErr(acc.Close())
 	return true
 }
 
@@ -225,39 +228,43 @@ func (m *Manager[K, V]) cleanup(ctx context.Context) int {
 
 	count := 0
 	for key, acc := range candidates {
-		if !acc.IsExpired(ctx) {
+		expired, err := acc.expire(ctx)
+		if err != nil {
+			if acc.config.OnError != nil {
+				acc.config.OnError(err)
+			}
+			if !expired {
+				continue
+			}
+			m.recordCloseErr(err)
+		}
+		if !expired {
 			continue
 		}
-		// Compare-and-delete against the captured pointer so a key that was
-		// concurrently deleted and recreated is not clobbered.
-		if m.deleteMatching(key, acc) {
-			count++
-			if acc.config.OnExpire != nil {
-				// Mark the expiration callback as in-flight so a reentrant
-				// Close invoked from within it does not join this goroutine
-				// (which would self-deadlock).
-				m.inCallback.Add(1)
-				acc.config.OnExpire(ctx, fmt.Sprintf("%v", key))
-				m.inCallback.Add(-1)
-			}
+		m.forget(key, acc)
+		count++
+		if acc.config.OnExpire != nil {
+			// Mark the expiration callback as in-flight so a reentrant
+			// Close invoked from within it does not join this goroutine
+			// (which would self-deadlock).
+			m.inCallback.Add(1)
+			acc.config.OnExpire(ctx, fmt.Sprintf("%v", key))
+			m.inCallback.Add(-1)
 		}
 	}
 
 	return count
 }
 
-// Close stops the cleanup ticker, drains the cleanup goroutine, and closes all
-// accumulators. Any errors returned by accumulator Close calls (including those
-// captured earlier on the Delete and GetOrCreate-loser paths) are aggregated
-// with errors.Join and returned. Close is idempotent; the manager should not be
-// used after calling Close.
+// Close stops the cleanup ticker, drains the cleanup goroutine, delivers the remaining values and closes all
+// accumulators. Delivery and close errors (including those captured earlier on the Delete, expiry and GetOrCreate-loser
+// paths) are aggregated with errors.Join. An accumulator whose delivery fails stays managed, so Close can be retried;
+// the manager should not otherwise be used after calling Close.
 //
 // Close joins the cleanup goroutine so none outlives it, except when Close is
 // invoked reentrantly from within an OnExpire callback running on that
-// goroutine — joining there would self-deadlock. In that reentrant case the
-// cleanup goroutine performs teardown as it unwinds, and Close returns without
-// joining itself.
-func (m *Manager[K, V]) Close() error {
+// goroutine — joining there would self-deadlock.
+func (m *Manager[K, V]) Close(ctx context.Context) error {
 	// Phase 1: signal shutdown. Idempotent and never blocks, so it is safe from
 	// inside an expiration callback. This unblocks the cleanup goroutine.
 	m.stopOnce.Do(func() {
@@ -277,48 +284,32 @@ func (m *Manager[K, V]) Close() error {
 		m.wg.Wait()
 	}
 
-	// Detach and close every accumulator exactly once. The cleanup goroutine
-	// also runs this as it unwinds, so teardownOnce makes the winner idempotent.
-	m.teardown()
+	m.mu.RLock()
+	accumulators := maps.Clone(m.accumulators)
+	m.mu.RUnlock()
+
+	var deliveryErr error
+	for key, acc := range accumulators {
+		err := acc.Close(ctx)
+		if errors.Is(err, ErrFlushFailed) {
+			deliveryErr = errors.Join(deliveryErr, fmt.Errorf("accumulator %v: %w", key, err))
+			continue
+		}
+		if m.forget(key, acc) {
+			m.recordCloseErr(err)
+		}
+	}
 
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return m.lastErr
+	return errors.Join(deliveryErr, m.lastErr)
 }
 
-// teardown detaches the accumulators under the lock and closes each exactly
-// once, joining every close error into lastErr. It is safe to call from Close
-// or from the cleanup goroutine as it unwinds; teardownOnce elects a single
-// winner.
-func (m *Manager[K, V]) teardown() {
-	m.teardownOnce.Do(func() {
-		m.mu.Lock()
-		accs := m.accumulators
-		m.accumulators = make(map[K]*Accumulator[V])
-		m.closed = true
-		m.mu.Unlock()
-
-		var closeErr error
-		for _, acc := range accs {
-			closeErr = errors.Join(closeErr, acc.Close())
-		}
-
-		// Join (not overwrite) so close errors recorded concurrently by an
-		// in-flight Delete or post-Close GetOrCreate loser are not lost.
-		m.mu.Lock()
-		m.lastErr = errors.Join(m.lastErr, closeErr)
-		m.mu.Unlock()
-	})
-}
-
-// cleanupLoop runs the automatic cleanup ticker until the manager is closed,
-// then tears down remaining accumulators as it exits so a reentrant Close
-// (which cannot join this goroutine) still leaves nothing unclosed. ctx is the
+// cleanupLoop runs the automatic cleanup ticker until the manager is closed. ctx is the
 // manager lifecycle context; its cancellation stops the loop and cancels
 // in-flight cleanup work.
 func (m *Manager[K, V]) cleanupLoop(ctx context.Context) {
 	defer m.wg.Done()
-	defer m.teardown()
 	for {
 		select {
 		case <-m.cleanupTick.C:

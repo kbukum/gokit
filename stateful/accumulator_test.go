@@ -322,7 +322,7 @@ func TestManager_MultiTenant(t *testing.T) {
 		},
 		5*time.Minute,
 	)
-	defer mgr.Close()
+	defer mgr.Close(context.Background())
 
 	ctx := context.Background()
 
@@ -879,10 +879,10 @@ func TestAccumulator_ClosedStateContract(t *testing.T) {
 	ctx := context.Background()
 	acc := NewAccumulator[int](NewMemoryStore[int](), Config[int]{KeepAlive: true})
 
-	if err := acc.Close(); err != nil {
+	if err := acc.Close(context.Background()); err != nil {
 		t.Fatalf("Close() = %v", err)
 	}
-	if err := acc.Close(); err != nil {
+	if err := acc.Close(context.Background()); err != nil {
 		t.Fatalf("second Close() = %v, want same nil error", err)
 	}
 
@@ -913,7 +913,7 @@ func TestAccumulator_ConcurrentAppendAndClose(t *testing.T) {
 	}()
 	go func() {
 		defer wg.Done()
-		if err := acc.Close(); err != nil {
+		if err := acc.Close(context.Background()); err != nil {
 			t.Errorf("Close() = %v", err)
 		}
 	}()
