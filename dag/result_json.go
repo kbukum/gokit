@@ -8,9 +8,8 @@ import (
 	"github.com/kbukum/gokit/dag/status"
 )
 
-// nodeResultWire is the cross-kit JSON shape of a NodeResult: a status string, a
-// millisecond duration, and optional output/error. It mirrors the sibling kits so a graph
-// result serialized by any kit decodes in the others.
+// nodeResultWire is the JSON shape of a NodeResult: a status string, a millisecond
+// duration, and optional output/error.
 type nodeResultWire struct {
 	Name       string `json:"name"`
 	Status     string `json:"status"`
@@ -19,7 +18,7 @@ type nodeResultWire struct {
 	Error      string `json:"error,omitempty"`
 }
 
-// MarshalJSON encodes the node result on the cross-kit wire form
+// MarshalJSON encodes the node result on the wire form
 // ({name, status, duration_ms, output?, error?}). Duration is emitted as whole
 // milliseconds and any error as its message string; output and error are omitted when absent.
 func (r NodeResult) MarshalJSON() ([]byte, error) {
@@ -35,7 +34,7 @@ func (r NodeResult) MarshalJSON() ([]byte, error) {
 	return json.Marshal(w)
 }
 
-// UnmarshalJSON decodes the cross-kit wire form produced by MarshalJSON back into a
+// UnmarshalJSON decodes the wire form produced by MarshalJSON back into a
 // NodeResult. The status is validated against the canonical vocabulary, the millisecond
 // duration is restored, and a non-empty error string is reconstructed as a plain error so
 // the round trip preserves failure state. Output decodes to its generic JSON representation.
@@ -60,7 +59,7 @@ func (r *NodeResult) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// resultWire is the cross-kit JSON shape of a graph Result: per-node results keyed by node
+// resultWire is the JSON shape of a graph Result: per-node results keyed by node
 // id (serialized in deterministic sorted order by the encoder) and a total millisecond
 // duration.
 type resultWire struct {
@@ -68,7 +67,7 @@ type resultWire struct {
 	DurationMs int64                 `json:"duration_ms"`
 }
 
-// MarshalJSON encodes the graph result on the cross-kit wire form
+// MarshalJSON encodes the graph result on the wire form
 // ({nodes: {<id>: node}, duration_ms}).
 func (r Result) MarshalJSON() ([]byte, error) {
 	return json.Marshal(resultWire{
@@ -77,7 +76,7 @@ func (r Result) MarshalJSON() ([]byte, error) {
 	})
 }
 
-// UnmarshalJSON decodes the cross-kit wire form produced by MarshalJSON back into a graph
+// UnmarshalJSON decodes the wire form produced by MarshalJSON back into a graph
 // Result, restoring each node result (via NodeResult.UnmarshalJSON) and the total
 // millisecond duration.
 func (r *Result) UnmarshalJSON(data []byte) error {

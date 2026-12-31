@@ -91,8 +91,7 @@ func judgeProvenance(results []MetricResult) []JudgeProvenance {
 		}
 		judges = append(judges, judgeProvenance(r.Components)...)
 	}
-	// Sort by metric name so the recorded provenance is deterministic regardless of suite order
-	// (D2), mirroring the sibling rskit BTreeMap-keyed judges.
+	// Sort by metric name so the recorded provenance is deterministic regardless of suite order.
 	slices.SortFunc(judges, func(a, b JudgeProvenance) int {
 		return strings.Compare(a.Metric, b.Metric)
 	})

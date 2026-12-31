@@ -10,9 +10,6 @@
 > **Status — pre-1.0 alpha.** APIs may change in a minor release; patch releases do not break them. Breaking changes are listed in [`CHANGELOG.md`](CHANGELOG.md). See the [SemVer policy](docs/policy/SEMVER.md).
 >
 > **Latest release — `v0.2.0`.** Latest prerelease — `v0.3.0-alpha.1`, for evaluation and integration testing; APIs may change before the stable `v0.3.0`.
->
-> **Sibling project.** gokit (Go, this repo) · [**rskit**](https://github.com/kbukum/rskit) (Rust).
-> Shared abstractions (`AppError`, `Component`, `Provider`, `Stream`, lifecycle hooks) aim for parity in capability and wire contracts; each kit stays idiomatic to its language.
 
 ## Browse by Domain
 
@@ -42,7 +39,6 @@ CI always validates the whole workspace with the same `make` targets; see [Devel
 - **Provider pattern** — typed `RequestResponse[I,O]`, `Stream`, `Sink`, and `Duplex` traits with composable middleware and sink combinators.
 - **Typed authentication** — one principal across HTTP, Connect and SSE, with separate application authorization and credential ceilings. [Opaque browser sessions](auth/README.md) keep credentials in secure host-only cookies and validate database state on every request; automation uses header API keys.
 - **Per-module versioning** — every module has its own matching tag, while normal releases are cut in lock-step for convenience. See [`docs/VERSIONING.md`](docs/VERSIONING.md).
-- **Sibling parity** — capabilities track [rskit](https://github.com/kbukum/rskit) (Rust), with idiomatic Go APIs.
 
 ## Install
 
@@ -121,14 +117,16 @@ More examples → [`docs/EXAMPLES.md`](docs/EXAMPLES.md). Full package list → 
 ## Development
 
 ```bash
+make hooks    # once: pinned tools and Git hooks
 make check    # build + vet + test (all modules)
 make test     # tests with -race -shuffle=on across all modules
 make lint     # golangci-lint
+make quality  # docs, links, workflows, secrets, scripts
 make tidy     # go mod tidy for core + sub-modules
 make examples # build + vet the runnable demos in examples/
 ```
 
-CI runs these same targets; see [`CONTRIBUTING.md`](CONTRIBUTING.md#ci) for the full list, including coverage, integration and fuzz. `make help` lists every target.
+The `make` gates run through [Toven](https://github.com/kbukum/toven). CI runs these same targets; see [`CONTRIBUTING.md`](CONTRIBUTING.md#ci) for the full list, including coverage, integration and fuzz. `make help` lists every target.
 
 ## Contributing
 

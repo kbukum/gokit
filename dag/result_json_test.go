@@ -11,7 +11,7 @@ import (
 	"github.com/kbukum/gokit/dag/status"
 )
 
-// TestResultGoldenJSON locks the cross-kit wire contract for a graph result: a nodes map
+// TestResultGoldenJSON locks the wire contract for a graph result: a nodes map
 // keyed by node id in sorted order, snake_case status strings, millisecond durations, and
 // output/error omitted when absent.
 func TestResultGoldenJSON(t *testing.T) {

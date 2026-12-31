@@ -14,34 +14,28 @@ body:
       label: Module
       description: Which gokit module is affected?
       options:
-        - Core (errors, config, logger, util, etc.)
-        - auth
-        - authz
-        - bootstrap
-        - component
-        - config
-        - connect
-        - dag
+        - Core (errors, config, logging, util, etc.)
+        - agent, tool, mcp, skill
+        - ai, llm, embedding, inference, modelhub
+        - auth, authz
+        - bench, dataset
+        - bootstrap, component, di
+        - cache, storage, vectorstore
+        - cli
+        - connect, grpc
+        - dag, chain, stream, worker, stateful
         - database
-        - di
         - discovery
-        - encryption
-        - grpc
+        - encryption, security
+        - fs, process
+        - git
         - httpclient
+        - media
         - messaging
-        - logger
-        - observability
-        - pipeline
-        - process
-        - provider
-        - redis
-        - resilience
-        - security
-        - server
-        - sse
-        - storage
-        - validation
-        - version
+        - observability, logging
+        - provider, resilience
+        - server, sse
+        - validation, schema, codec, version
         - workload
         - Other/Unknown
     validations:
@@ -98,7 +92,7 @@ body:
     attributes:
       label: Go Version
       description: "Output of `go version`"
-      placeholder: "go1.25.1 darwin/arm64"
+      placeholder: "go version go1.27.5 darwin/arm64"
     validations:
       required: true
 

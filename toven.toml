@@ -13,7 +13,6 @@ global_inputs = [
   "*.go.work",
   "gomod.sh",
   ".golangci.yml",
-  "gosec.toml",
   "sgconfig.yml",
 ]
 

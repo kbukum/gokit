@@ -8,10 +8,9 @@ import (
 	"github.com/kbukum/gokit/schema"
 )
 
-// The ValidationResult wire shape is a cross-kit contract shared with rskit:
+// The ValidationResult wire shape is a public contract:
 // a bare {"valid":true} on success and {"valid":false,"errors":[{"path",
-// "message"}]} on failure, with RFC 6901 JSON-pointer paths. These goldens pin
-// the same examples as rskit's validation-result.{valid,invalid}.json fixtures.
+// "message"}]} on failure, with RFC 6901 JSON-pointer paths. These goldens pin it.
 
 func TestValidationResultValidGoldenJSON(t *testing.T) {
 	t.Parallel()

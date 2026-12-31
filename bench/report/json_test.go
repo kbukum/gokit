@@ -182,10 +182,9 @@ func TestJSONReporterSchemaAndVersion(t *testing.T) {
 	}
 }
 
-// TestJSONReporterSchemaContract locks the shared cross-kit contract: the
-// serialized run carries the agreed $schema URL and version, and a metric
-// serializes its direction with no legacy descriptive key. It fails on any
-// drift from the value rskit's bench schema also emits.
+// TestJSONReporterSchemaContract locks the published result schema: the
+// serialized run carries the $schema URL and version, and a metric serializes
+// its direction with no legacy descriptive key.
 func TestJSONReporterSchemaContract(t *testing.T) {
 	t.Parallel()
 
@@ -222,7 +221,7 @@ func TestJSONReporterSchemaContract(t *testing.T) {
 		t.Fatalf("JSON parse error: %v", err)
 	}
 	if parsed.Schema != "https://gokit.dev/bench/v2/schema.json" {
-		t.Errorf("$schema = %q, want the cross-kit URL", parsed.Schema)
+		t.Errorf("$schema = %q, want the published URL", parsed.Schema)
 	}
 	if parsed.Version != "2.0" {
 		t.Errorf("version = %q, want %q", parsed.Version, "2.0")

@@ -6,9 +6,8 @@ import (
 	"github.com/kbukum/gokit/agent"
 )
 
-// TestStopReasonWireStrings locks the snake_case stop-reason vocabulary shared
-// across kits. gokit owns the vocabulary (D12): the natural-completion and
-// limit stop reasons must serialize as these stable strings.
+// TestStopReasonWireStrings locks the snake_case stop-reason vocabulary: the
+// natural-completion and limit stop reasons must serialize as these stable strings.
 func TestStopReasonWireStrings(t *testing.T) {
 	t.Parallel()
 	cases := map[agent.StopReason]string{

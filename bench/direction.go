@@ -21,8 +21,7 @@ import (
 // setting it explicitly.
 //
 // The JSON encoding is the snake_case string of each value
-// (higher_is_better/lower_is_better/neutral), shared byte-for-byte with the
-// sibling rskit bench schema so the two kits emit an interchangeable contract.
+// (higher_is_better/lower_is_better/neutral), part of the published result schema.
 type Direction int
 
 const (

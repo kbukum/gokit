@@ -28,9 +28,9 @@ For significant architectural changes (e.g. introducing a new sub-module, removi
 
 ## Release Process
 
-Releases are cut by maintainers with Toven, which owns tagging and publication: `make release-tag` cuts and pushes the signed module tags and `make release-publish` creates the hosted GitHub Release. Each release MUST be accompanied by a CHANGELOG entry that follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
+Releases are cut by maintainers with Toven, which owns tagging and publication; the [releasing guide](docs/RELEASING.md) has the procedure. Each release MUST be accompanied by a CHANGELOG entry that follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
-The single `[Unreleased]` heading invariant is enforced by `scripts/check_changelog_unreleased.sh` in CI.
+CI checks that the CHANGELOG has exactly one `[Unreleased]` heading (`make changelog-check`).
 
 ## Security Issues
 

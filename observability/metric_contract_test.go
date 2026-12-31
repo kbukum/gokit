@@ -9,7 +9,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 )
 
-// The canonical metric names and attribute keys are a cross-kit contract. This
+// The canonical metric names and attribute keys are a public contract. This
 // test drives the recorders through a real SDK reader (no exporter) and locks
 // the exact instrument names and attribute keys that are emitted.
 

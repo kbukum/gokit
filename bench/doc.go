@@ -8,5 +8,5 @@
 //
 // EvaluationIdentity pins the dataset, metrics, judges, tokenizers, and execution settings. SubjectIdentity records what was tested and may change without invalidating comparison. RunComparator reports Eligibility separately from measurement changes; Verdict never turns incomplete or incompatible identity into a pass. CompareSamples adds bounded ID previews and exact change counts.
 //
-// SchemaVersion 2.0 requires a future rskit mirror before cross-kit interchange. The report, metric, llmeval, storage, viz, and testutil subpackages provide formatters, scorers, adapters, and deterministic test helpers.
+// The report, metric, llmeval, storage, viz, and testutil subpackages provide formatters, scorers, adapters, and deterministic test helpers.
 package bench

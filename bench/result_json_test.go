@@ -31,8 +31,8 @@ func TestRunResultDurationMillis(t *testing.T) {
 }
 
 // TestRunResultStoredSchemaEnvelope locks the stored-run envelope: a persisted RunResult carries
-// the canonical `$schema` URL and `version` at the top level (matching the report shape and the
-// sibling rskit BenchRunResult), and never the legacy bare `schema` key.
+// the canonical `$schema` URL and `version` at the top level (matching the report shape), and
+// never the legacy bare `schema` key.
 func TestRunResultStoredSchemaEnvelope(t *testing.T) {
 	t.Parallel()
 

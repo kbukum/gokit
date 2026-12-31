@@ -2,7 +2,7 @@
 
 gokit is a multi-module Go workspace. The **core module** (`github.com/kbukum/gokit`) is light-weight and dependency-thin; **sub-modules** (`github.com/kbukum/gokit/{name}`) bring in heavier dependencies à la carte.
 
-Every package has its own `README.md` with API examples — start there for details.
+Most packages have a `README.md` with API examples; every package is documented on [pkg.go.dev](https://pkg.go.dev/github.com/kbukum/gokit).
 This file is the bird's-eye index.
 
 ## Compatibility
@@ -136,7 +136,7 @@ This file is the bird's-eye index.
 | **Vectors** | embedding, vectorstore | Embedding & similarity search |
 | **Devtools** | git, cli | Git repository operations, terminal UX tooling |
 
-Where each package sits is in [Architecture](ARCHITECTURE.md); the original rationale is [ADR 0001](adr/0001-three-tier-layering.md).
+Where each package sits is in [Architecture](ARCHITECTURE.md).
 
 ## Multi-Module Versioning
 

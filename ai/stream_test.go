@@ -51,8 +51,7 @@ func TestStreamEventVariantsSeal(t *testing.T) {
 	}
 }
 
-// TestStreamEventTypeWireStrings locks the canonical event-type wire strings
-// shared across kits.
+// TestStreamEventTypeWireStrings locks the canonical event-type wire strings.
 func TestStreamEventTypeWireStrings(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

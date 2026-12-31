@@ -38,7 +38,7 @@ func (t Type) String() string {
 }
 
 // MarshalJSON encodes Type as its lowercase string name (video/audio/image/text/unknown),
-// never the underlying integer, so the wire form is stable and cross-kit compatible.
+// never the underlying integer, so the wire form is stable.
 func (t Type) MarshalJSON() ([]byte, error) {
 	return json.Marshal(t.String())
 }

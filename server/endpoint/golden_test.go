@@ -9,7 +9,7 @@ import (
 	"github.com/kbukum/gokit/server/endpoint"
 )
 
-// These goldens pin the transport-layer wire shapes shared with rskit. Dynamic
+// These goldens pin the transport-layer wire shapes. Dynamic
 // fields (timestamp, uptime, runtime metrics, build info) are set to fixed
 // values so the fixtures assert the field set, key names, and status vocabulary
 // deterministically. The health document reuses the healthy/degraded/unhealthy

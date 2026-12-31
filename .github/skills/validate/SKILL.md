@@ -40,7 +40,9 @@ make test-affected                                # same, via make (BASE=main by
 | Integration (Docker) | `make test-integration M=<module>` |
 | Auth session proof | `make auth-integration` |
 | Module index | `make module-index` |
-| Workflows | `make actionlint` |
+| Workflows | `make actionlint zizmor` |
+| Markdown and links | `make markdown-check` |
+| All repository checks | `make quality` |
 
 ## Select modules
 
@@ -60,14 +62,14 @@ toven test --group transport                    # one domain (`make check-transp
 - `toven test --watch` reruns affected tests on change.
 - `toven --output jsonl test ...` gives machine-readable results.
 - `toven cache stats` inspects the cache; `--no-cache` bypasses it; `--refresh` reruns and rewrites it.
-- golangci-lint enforces gofumpt, but `toven format` runs plain gofmt. Run `gofumpt -w <dirs>` before `toven lint`.
+- golangci-lint enforces gofumpt and goimports, but `toven format` runs plain gofmt. Run `.tools/bin/golangci-lint fmt <dirs>` (installed by `make tools`) before `toven lint`.
 
 ## Acceptance
 
 - Minimum for a self-contained change: format check, lint, vet, and race + shuffle tests on the affected modules. Then `make check` for acceptance.
 - Runtime test-environment and adapter changes also need [real adapter proof](../../engineering.md#real-adapter-proof): loopback, file-backed SQLite, owned process, and required Postgres consumers, as described in [`testutil/README.md`](../../../testutil/README.md). Declare setup, output, fixture, drain, and cleanup budgets first. Missing Docker or a failed teardown cannot certify acceptance.
 - Session and authentication changes run `make auth-integration` and follow [`auth/testhost/README.md`](../../../auth/testhost/README.md).
-- Docs-only changes need link and anchor checks, not Go builds.
+- Docs-only changes need `make markdown-check`, not Go builds.
 - Record the final source identity, exact commands, failures, limits, and cleanup. Leave blocked prerequisites explicitly blocked.
 
 Validation does not authorize Git actions. Commit, push, or open a PR only when asked.

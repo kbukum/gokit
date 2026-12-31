@@ -10,7 +10,7 @@
 # Core packages
 /errors/ @kbukum
 /config/ @kbukum
-/logger/ @kbukum
+/logging/ @kbukum
 /util/ @kbukum
 /version/ @kbukum
 /encryption/ @kbukum
@@ -20,7 +20,7 @@
 /observability/ @kbukum
 /sse/ @kbukum
 /provider/ @kbukum
-/pipeline/ @kbukum
+/stream/ @kbukum
 /dag/ @kbukum
 /security/ @kbukum
 /component/ @kbukum

@@ -42,7 +42,7 @@ Apply in this order. A blocker in placement and ownership stops acceptance. Load
 | Order | Lens | Trigger |
 | --- | --- | --- |
 | 1 | [Placement and ownership](references/placement-ownership.md) | New or moved code, imports, `go.mod`, shared helpers |
-| 2 | [Runtime and security](references/runtime-security.md) | Errors, goroutines, registries, remote calls, input, auth, crypto, AI |
+| 2 | [Runtime and security](references/runtime-security.md) and the [security checklist](../../security-checklist.md) | Errors, goroutines, registries, remote calls, input, auth, crypto, AI |
 | 3 | [Public API and stability](references/public-api.md) | Exported identifiers, signatures, options, breaking changes |
 | 4 | [Tests and proof](references/tests-proof.md) | Any behavior change, tests, fixtures, coverage |
 | 5 | [Code quality](references/code-quality.md) | File layout, readability, dead code, comments |

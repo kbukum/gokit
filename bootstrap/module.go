@@ -17,8 +17,6 @@ import (
 // Module is one named capability that an App composes with others. Spec declares what the module provides and needs; Register wires it through a [ModuleContext]. A module does not know where its needs come from: the command satisfies them with modules in the same App, with client modules that reach another service, or with a [ValueModule] in tests.
 //
 // Register runs once, during the App's modules phase (after configure hooks), after every needed port is available. It must not block or perform network I/O: it builds handlers, use cases and components and returns. Components it adds do their I/O in Start.
-//
-// IMPROVE-RSKIT: rskit has no module layer yet. The same concept (named modules with typed provided and needed ports, dependency ordering and one wiring error) should land in rskit's bootstrap as a trait so services in both kits compose the same way.
 type Module interface {
 	Spec() ModuleSpec
 	Register(ctx context.Context, mc *ModuleContext) error

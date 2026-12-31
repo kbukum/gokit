@@ -460,7 +460,7 @@ help:
 	@echo "  make examples                 Build + vet the examples/ demo workspace"
 	@echo ""
 	@echo "Go version:"
-	@echo "  make update-go VERSION=1.26.0 [W=]  Update Go version in go.mod files"
+	@echo "  make update-go VERSION=<x.y.z> [W=]  Update Go version in go.mod files"
 	@echo ""
 	@echo "Versioning & Release (Toven owns tag + publish):"
 	@echo "  make release-plan              Preview the release plan (read-only)"

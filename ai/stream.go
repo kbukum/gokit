@@ -1,14 +1,13 @@
 package ai
 
 // StreamEvent is the sealed interface for AI streaming events.
-// EventType returns the canonical wire string identifying the event variant,
-// shared with the sibling kit so streamed events interoperate across kits.
+// EventType returns the canonical wire string identifying the event variant.
 type StreamEvent interface {
 	StreamEventMarker()
 	EventType() string
 }
 
-// Canonical stream event-type wire strings, shared across kits.
+// Canonical stream event-type wire strings.
 const (
 	EventTypeMessageStart    = "message.start"
 	EventTypeTextDelta       = "text.delta"

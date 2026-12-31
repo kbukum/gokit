@@ -6,12 +6,11 @@ import (
 )
 
 // The benchmark result contract carries every elapsed time under a `duration_ms` key measured
-// in whole milliseconds, matching the sibling kits so a run serialized by any kit decodes in the
-// others. Duration fields are stored as time.Duration in memory, so each result type overrides
-// JSON (un)marshaling to emit and restore the millisecond form rather than the default
-// nanosecond integer.
+// in whole milliseconds. Duration fields are stored as time.Duration in memory, so each result
+// type overrides JSON (un)marshaling to emit and restore the millisecond form rather than the
+// default nanosecond integer.
 
-// MarshalJSON encodes the run result with the shared cross-kit envelope — the `$schema` URL and
+// MarshalJSON encodes the run result with the schema envelope — the `$schema` URL and
 // `version` from the package constants — and its Duration as whole milliseconds under duration_ms.
 func (r RunResult) MarshalJSON() ([]byte, error) {
 	type alias RunResult

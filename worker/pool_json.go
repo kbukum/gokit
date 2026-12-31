@@ -8,10 +8,9 @@ import (
 	"github.com/kbukum/gokit/util"
 )
 
-// poolConfigWire is the cross-kit JSON shape of a PoolConfig: snake_case keys with the grace
+// poolConfigWire is the JSON shape of a PoolConfig: snake_case keys with the grace
 // period as a lossless duration string and the dispatch/overflow enums as their snake_case
-// values. It mirrors the sibling kits so a pool configuration serialized by any kit decodes in
-// the others. Supervisor is a gokit-only extension omitted when absent.
+// values. Supervisor is omitted when absent.
 type poolConfigWire struct {
 	Name        string            `json:"name"`
 	Size        int               `json:"size"`
@@ -23,7 +22,7 @@ type poolConfigWire struct {
 	Supervisor  *SupervisorConfig `json:"supervisor,omitempty"`
 }
 
-// MarshalJSON encodes the pool configuration on the cross-kit wire form, emitting GracePeriod as
+// MarshalJSON encodes the pool configuration on the wire form, emitting GracePeriod as
 // a lossless duration string (for example "5s") rather than a nanosecond integer.
 func (c PoolConfig) MarshalJSON() ([]byte, error) {
 	return json.Marshal(poolConfigWire{
@@ -38,7 +37,7 @@ func (c PoolConfig) MarshalJSON() ([]byte, error) {
 	})
 }
 
-// UnmarshalJSON decodes the cross-kit wire form produced by MarshalJSON back into a PoolConfig,
+// UnmarshalJSON decodes the wire form produced by MarshalJSON back into a PoolConfig,
 // parsing the grace-period duration string. An empty grace period decodes to zero.
 func (c *PoolConfig) UnmarshalJSON(data []byte) error {
 	var w poolConfigWire

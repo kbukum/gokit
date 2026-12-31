@@ -1,6 +1,6 @@
 # 0001. Three-tier package layering
 
-- Status: Accepted
+- Status: Superseded by [Architecture: package layers](../ARCHITECTURE.md#package-layers)
 - Date: 2026-04-25
 - Authors: @kbukum
 

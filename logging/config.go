@@ -15,7 +15,7 @@ type Config struct {
 	Output    Output `yaml:"output" mapstructure:"output"`
 	NoColor   bool   `yaml:"no_color" mapstructure:"no_color"`
 	Timestamp bool   `yaml:"timestamp" mapstructure:"timestamp"`
-	// Caller loads from the shared cross-kit wire key "caller"; rskit serializes the same key via #[serde(rename = "caller")].
+	// Caller loads from the wire key "caller".
 	Caller       bool              `yaml:"caller" mapstructure:"caller"`
 	ServiceName  string            `yaml:"service_name" mapstructure:"service_name"` // used as tag in log output
 	Environment  string            `yaml:"environment" mapstructure:"environment"`   // deployment environment (e.g. development, staging, production)

@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// TestStateSnapshotGoldenJSON locks the snake_case wire field names so the snapshot stays
-// byte-interchangeable with the sibling kits.
+// TestStateSnapshotGoldenJSON locks the snake_case wire field names so persisted snapshots
+// stay readable.
 func TestStateSnapshotGoldenJSON(t *testing.T) {
 	t.Parallel()
 
@@ -22,7 +22,7 @@ func TestStateSnapshotGoldenJSON(t *testing.T) {
 }
 
 // TestAuditEntryGoldenJSON locks the snake_case wire field names and the RFC 3339 timestamp
-// encoding shared across kits.
+// encoding.
 func TestAuditEntryGoldenJSON(t *testing.T) {
 	t.Parallel()
 
@@ -48,8 +48,7 @@ func TestAuditEntryGoldenJSON(t *testing.T) {
 	}
 }
 
-// TestStateSnapshotRoundTrip locks that a StateSnapshot survives a serde round-trip
-// so it stays aligned across kits.
+// TestStateSnapshotRoundTrip checks that a StateSnapshot survives a serde round-trip.
 func TestStateSnapshotRoundTrip(t *testing.T) {
 	t.Parallel()
 

@@ -35,7 +35,7 @@ func FormatDuration(d time.Duration) string {
 // FormatDurationExact renders d as a lossless, round-trip-safe string, choosing the largest
 // time unit that represents the duration as an exact integer so ParseDuration reconstructs the
 // original value. Unlike FormatDuration, which rounds to two decimals for display, it never
-// rounds. Use it for any duration serialized to configuration or a cross-kit wire contract.
+// rounds. Use it for any duration serialized to configuration or a wire contract.
 //
 //	FormatDurationExact(3601 * time.Second) == "3601s"
 //	FormatDurationExact(2 * time.Hour) == "2h"

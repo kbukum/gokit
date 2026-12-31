@@ -16,7 +16,7 @@ import (
 )
 
 // defaultMaxEntryBytes bounds a single serialized file-cache entry (16 MiB),
-// matching the cross-kit file-cache default and protecting against unbounded reads.
+// protecting against unbounded reads.
 const defaultMaxEntryBytes int64 = 16 * 1024 * 1024
 
 // FileConfig configures the filesystem cache backend.

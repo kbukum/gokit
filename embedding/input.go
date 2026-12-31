@@ -7,7 +7,7 @@ import (
 	"github.com/kbukum/gokit/ai"
 )
 
-// Canonical wire tags for the embedding input discriminator, shared across kits.
+// Canonical wire tags for the embedding input discriminator.
 // An input serializes as {"type": <input type>, "value": <payload>}; asset payloads
 // nest a second {"type": <asset type>, "value": <bytes|url>} discriminator.
 const (

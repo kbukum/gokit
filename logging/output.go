@@ -25,7 +25,7 @@ const (
 
 // Output is the tagged logging sink configuration. Stdout and stderr marshal as
 // bare strings for the ergonomic shorthand; file output marshals as
-// {"type":"file","path":"..."} to match the cross-kit tagged enum.
+// {"type":"file","path":"..."}, a tagged enum.
 type Output struct {
 	Type OutputType `json:"type" yaml:"type" mapstructure:"type"`
 	Path string     `json:"path,omitempty" yaml:"path,omitempty" mapstructure:"path"`

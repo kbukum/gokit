@@ -8,7 +8,7 @@ import (
 
 // OTLPProtocol selects the OTLP exporter wire protocol for traces and metrics.
 // It lets callers pick the transport their collector exposes instead of being
-// locked to HTTP, matching the protocol selection in the sibling kits.
+// locked to HTTP.
 type OTLPProtocol int
 
 const (

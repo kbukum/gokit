@@ -1,6 +1,6 @@
 # Architecture
 
-Where code goes in gokit. The rules every change follows are in the [engineering standard](../.github/engineering.md). Why the original layering was chosen is in [ADR 0001](adr/0001-three-tier-layering.md).
+Where code goes in gokit. The rules every change follows are in the [engineering standard](../.github/engineering.md).
 
 ## Module kinds
 
@@ -31,7 +31,7 @@ Imports point down. A package may import its own layer or lower ones, never high
 | L4 | `bootstrap`, `stream`, `chain`, `dag`, `worker`, `process`, `stateful` |
 | L5 | `server`, `httpclient`, `grpc`, `connect`, `sse`, `discovery` |
 | L6 | `auth`, `authz`, `database`, `cache`, `storage`, `vectorstore`, `messaging` |
-| L7 | `ai`, `llm`, `embedding`, `inference`, `agent`, `tool`, `mcp`, `skill` |
+| L7 | `ai`, `llm`, `embedding`, `inference`, `agent`, `tool`, `mcp`, `skill`, `modelhub` |
 | L8 | `media` |
 | L9 | `workload`, `cli`, `bench`, `dataset`, `git` |
 

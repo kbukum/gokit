@@ -10,7 +10,7 @@ import (
 	"github.com/kbukum/gokit/hook"
 )
 
-// TestLifecycleEventVocabulary locks the stable lifecycle phase strings shared across kits.
+// TestLifecycleEventVocabulary locks the stable lifecycle phase strings.
 func TestLifecycleEventVocabulary(t *testing.T) {
 	cases := []struct {
 		event hook.EventType

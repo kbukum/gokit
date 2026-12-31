@@ -8,10 +8,9 @@ import (
 	"github.com/kbukum/gokit/observability"
 )
 
-// The ServiceHealth wire shape is a cross-kit contract shared with rskit and
-// reused by server/discovery. The status vocabulary is exactly
-// healthy/degraded/unhealthy — never up/down. These goldens pin the same
-// examples as rskit's service-health fixtures.
+// The ServiceHealth wire shape is a public contract reused by server/discovery.
+// The status vocabulary is exactly healthy/degraded/unhealthy — never up/down.
+// These goldens pin it.
 
 func TestServiceHealthHealthyGoldenJSON(t *testing.T) {
 	t.Parallel()

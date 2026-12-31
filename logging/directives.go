@@ -8,8 +8,8 @@ import (
 // BuildDirectives renders a base level and a set of per-module overrides into a single
 // comma-separated directive string, e.g. "info,sqlx=warn,hyper=error". The base level
 // comes first and module directives follow in sorted order, so the output is
-// deterministic and stable across runs. This mirrors the RUST_LOG / env-filter grammar
-// used by the sibling kits, giving gokit a portable interchange form for per-module log
+// deterministic and stable across runs. This follows the RUST_LOG / env-filter grammar,
+// giving a portable interchange form for per-module log
 // configuration. When there are no module overrides the base level is returned alone.
 func BuildDirectives(baseLevel string, moduleLevels map[string]string) string {
 	baseLevel = strings.TrimSpace(baseLevel)

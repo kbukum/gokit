@@ -53,8 +53,7 @@ func main() {
 
 	// Create HTTP server component
 	httpServer := server.NewComponent(server.New(&server.Config{
-		Port:    8080,
-		Network: "tcp",
+		Port: 8080,
 	}, log))
 
 	// Setup discovery provider (e.g., Consul) — implements discovery.Registry

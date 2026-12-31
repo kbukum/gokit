@@ -8,7 +8,7 @@ import (
 	"github.com/kbukum/gokit/util"
 )
 
-// TriggerKind identifies a declarative flush-trigger variant on the cross-kit wire.
+// TriggerKind identifies a declarative flush-trigger variant on the wire.
 type TriggerKind string
 
 const (
@@ -18,15 +18,14 @@ const (
 	// TriggerKindByteSize flushes when the measured size reaches Threshold under a byte
 	// measurer. gokit's SizeTrigger is measurer-driven, so it builds the same runtime trigger as
 	// TriggerKindSize; the kind is preserved on the wire so a byte-oriented configuration keeps
-	// its intent and stays interchangeable with the sibling kits, where the unit lives in the
-	// trigger.
+	// its intent.
 	TriggerKindByteSize TriggerKind = "byte_size"
 	// TriggerKindTime flushes when the time since the last flush reaches Interval.
 	TriggerKindTime TriggerKind = "time"
 )
 
 // TriggerSpec is a declarative, serde-loadable flush trigger. It is a tagged variant on the wire
-// ({"type": <kind>, ...}) so a trigger configuration is interchangeable across kits without
+// ({"type": <kind>, ...}) so a trigger configuration is portable without
 // serializing behavior. Build the concrete Trigger with BuildTrigger.
 type TriggerSpec struct {
 	// Kind selects the trigger variant.

@@ -141,7 +141,7 @@ Register both adapters and let configuration pick the backend name — `sqlite` 
 | `sqlite` | `database/sqlite` | `gorm.io/driver/sqlite` | `sqlite.MigrateDriver()` | local / tests |
 | `postgres` | `database/postgres` | `gorm.io/driver/postgres` | `postgres.MigrateDriver()` | cloud |
 
-Cross-kit parity: mirrors rskit's database driver contrib, keeping backend selection registry-driven and adapter-owned in both kits.
+Backend selection is registry-driven, and each adapter owns its driver.
 
 ## Bounded lists
 

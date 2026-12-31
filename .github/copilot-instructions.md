@@ -1,41 +1,43 @@
 # gokit
 
-Multi-module Go infrastructure kit, pre-1.0 alpha. Core packages share the root `go.mod`; heavy adapters have their own modules. Rules live in the [engineering standard](engineering.md); this file is the short version and the map.
+Multi-module Go infrastructure library, pre-1.0. Core packages share the root `go.mod`; heavy adapters have their own modules. Rules live in the [engineering standard](engineering.md); this file holds only what is easy to get wrong.
 
-## Invariants
+## Rules
 
 - Pre-1.0: fix root causes and update callers; no compatibility shims. For each defect choose Redesign, Align, Enhance, or Drop. Leave sound code alone.
-- Put code where [Architecture](../docs/ARCHITECTURE.md) says. Imports point down. Reuse or enhance the [concern owner](../docs/concern-owners.md); never fork it. No runtime import of another kit.
-- Public APIs are small and typed. `context.Context` first. Typed `AppError` with causes. No runtime panics, ignored errors, or success-shaped fallbacks.
-- Inject registries, loggers, telemetry, policies, and clients. No `init()` I/O or mutable globals.
-- Validate trust boundaries. No secrets in source, logs, or URLs. Parameterized SQL and argv-only subprocesses.
-- Bound remote calls, retries, queues, and concurrency. Every goroutine has an owner, cancellation, and shutdown.
-- Test first, deterministic, race- and shuffle-safe. Unit tests do not prove real driver, TLS, process, or browser behavior.
-- Docs are task-first and concise. No hard-wrapped prose in Markdown or Go comments. Comments describe current behavior, not history.
-- Never claim a rule is enforced unless a gate checks it. See [Enforcement](engineering.md#enforcement) and [Known gaps](engineering.md#known-gaps).
+- Put code where [Architecture](../docs/ARCHITECTURE.md) says; imports point down. Reuse or enhance the [concern owner](../docs/concern-owners.md); never fork it.
+- Typed `AppError` with causes. No runtime panics, ignored errors, or success-shaped fallbacks. Inject registries, loggers, telemetry, policies, and clients; no `init()` I/O or mutable globals.
+- Test first, deterministic, race- and shuffle-safe. Unit tests do not prove driver, TLS, process, or browser behavior.
+- No hard-wrapped prose in Markdown or Go comments. Comments describe current behavior, not history.
+- Never claim a rule is enforced unless a gate checks it. See [Enforcement](engineering.md#enforcement).
+- Commit, amend, push, or open a PR only when authorized. Preserve user edits and the index. Keep plans in `tmp/<plan>/`.
 
-## Work and validation
+## Commands
 
-- Read only the matching [skill](skills/README.md) and the engineering sections it needs.
-- Preserve user edits and the Git index. Commit, amend, push, or open a draft PR only when authorized.
-- Keep plans in `tmp/<plan>/`, reusing existing folders. Apply a selected step fully and record progress in the plan.
-- Scope gates to the change while working: `make test M=<module> T=<pattern>`, `make lint M=<module>`, `make test-affected`, or `make check-<domain>`. Run `make check` for acceptance. The [validate](skills/validate/SKILL.md) skill has the rest.
-- Docs-only edits need link and anchor checks, not Go builds.
-- Versions come from `go.mod`, the Makefile, and CI. Do not copy them into docs.
+```bash
+make hooks                             # once: pinned tools into .tools/ and Git hooks
+make test M=<module> T=<pattern>       # one module, race + shuffle
+make lint M=<module>                   # golangci-lint, one module
+make test-affected BASE=origin/main    # changed modules and their dependents
+make check                             # build, vet, test: acceptance
+make quality                           # Markdown, links, workflows, secrets, scripts, tool audits
+```
+
+`make` needs [Toven](https://github.com/kbukum/toven) on `PATH`. `make help` lists every target. Versions come from `go.mod`, the Makefile, and CI; do not copy them into docs.
 
 ## Where to read
 
+Load only the matching [skill](skills/README.md) and engineering sections.
+
 | Change | Read |
 | --- | --- |
-| Package or module placement, imports, shared helpers | [Placement and reuse](engineering.md#placement-and-reuse), [Architecture](../docs/ARCHITECTURE.md) |
-| Exported API, signatures, versioning | [Public API and stability](engineering.md#public-api-and-stability) |
+| Package or module placement, imports, shared helpers | [Placement and reuse](engineering.md#placement-and-reuse) |
+| Exported API, versioning | [Public API and stability](engineering.md#public-api-and-stability) |
 | Errors, retries, remote calls | [Errors and resilience](engineering.md#errors-and-resilience) |
 | Goroutines, components, registries | [Concurrency and lifecycle](engineering.md#concurrency-and-lifecycle), [Composition](engineering.md#composition) |
-| Input, auth, crypto, paths, SQL | [Security and privacy](engineering.md#security-and-privacy) |
-| AI, model, or tool features | [AI and model features](engineering.md#ai-and-model-features) |
-| File layout, naming, `doc.go` | [Code style and structure](engineering.md#code-style-and-structure) |
-| Tests, test environments, auth sessions | [Testing and proof](engineering.md#testing-and-proof); [real adapter proof](engineering.md#real-adapter-proof) is required |
-| Docs, godoc, changelog | [Documentation and consumer experience](engineering.md#documentation-and-consumer-experience) |
-| Dependencies, CI, release | [Dependencies and supply chain](engineering.md#dependencies-and-supply-chain), then the `release` skill |
+| Input, auth, crypto, paths, SQL, AI features | [Security and privacy](engineering.md#security-and-privacy), [security checklist](security-checklist.md) |
+| Layout and naming | [Code style and structure](engineering.md#code-style-and-structure) |
+| Tests, auth sessions | [Testing and proof](engineering.md#testing-and-proof) |
+| Docs, changelog, dependencies, CI, release | [Documentation and consumer experience](engineering.md#documentation-and-consumer-experience), [Dependencies and supply chain](engineering.md#dependencies-and-supply-chain) |
 | New module or backend | `new-module` or `new-backend` skill |
 | Finishing any change | [Definition of Done](engineering.md#definition-of-done) |

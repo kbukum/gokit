@@ -153,7 +153,7 @@ func TestCacheStatusFailsClosedOnBadConfig(t *testing.T) {
 }
 
 // TestSourceEntryMarshalsConfigAsObject is the golden shape check: the lineage serializes as a JSON
-// object under "config" (not a string), matching the rskit SourceEntry.config wire contract.
+// object under "config", not a string.
 func TestSourceEntryMarshalsConfigAsObject(t *testing.T) {
 	t.Parallel()
 	entry := SourceEntry{

@@ -57,9 +57,8 @@ func TestRunProvenanceRoundTrips(t *testing.T) {
 	}
 }
 
-// TestJudgeProvenanceSortedByMetric locks D2: the judges array is sorted by metric name, so the
-// stored provenance is deterministic regardless of the suite order the judge metrics ran in
-// (mirroring the sibling rskit BTreeMap-keyed judges).
+// TestJudgeProvenanceSortedByMetric checks the judges array is sorted by metric name, so the
+// stored provenance is deterministic regardless of the suite order the judge metrics ran in.
 func TestJudgeProvenanceSortedByMetric(t *testing.T) {
 	t.Parallel()
 

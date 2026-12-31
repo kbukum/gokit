@@ -26,10 +26,6 @@
 
 <!-- State the impact and replacement contract. Pre-stable changes need no compatibility shims. -->
 
-## Sibling parity
-
-<!-- Confirm capability parity, link tracking with a full URL, or explain an outstanding gap. -->
-
 ## Checklist
 
 - [ ] Code is placed per [Architecture](../docs/ARCHITECTURE.md) and reuses the canonical owner
@@ -37,6 +33,7 @@
 - [ ] Errors keep causes; no runtime panics, ignored errors, or success-shaped fallbacks
 - [ ] Goroutines, queues, retries, and remote calls are owned, bounded, and cancellable
 - [ ] Inputs are validated at trust boundaries; no secrets in source, logs, or URLs
+- [ ] Security-relevant changes keep the [security checklist](security-checklist.md) true
 - [ ] Behavior and failure paths have tests; fixes include regressions
 - [ ] Godoc, READMEs, examples, MODULE-INDEX, and changelog notes match the change
 - [ ] Meets the [Definition of Done](engineering.md#definition-of-done)

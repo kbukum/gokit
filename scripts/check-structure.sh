@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Structure guard (development principles §4): the package aggregator is declare-only.
+# Structure guard: the package aggregator is declare-only.
 #
 #   1. `doc.go` is docs-only (ADVISORY): it carries the package clause and package
 #      documentation comment only — no `func`/`method`/`type`/`var`/`const` declarations
