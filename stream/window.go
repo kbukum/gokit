@@ -3,46 +3,18 @@ package stream
 import (
 	"context"
 	"time"
+
+	goerrors "github.com/kbukum/gokit/errors"
 )
 
 // TumblingWindow groups values into non-overlapping fixed-duration windows.
 // Each window is emitted as a slice when its duration expires.
-// The final partial window is emitted when the source is exhausted.
+// The final partial window is emitted when the source is exhausted or fails; a failure follows it.
 func TumblingWindow[T any](p *Pipeline[T], duration time.Duration) *Pipeline[[]T] {
 	return &Pipeline[[]T]{
 		create: func(ctx context.Context) Iterator[[]T] {
-			source := p.create(ctx)
-			winCtx, cancel := context.WithCancel(ctx) //nolint:gosec // cancel is called in tumblingWindowIter.Close
-
-			ch := make(chan result[T], 1)
-			go func() {
-				defer close(ch)
-				for {
-					val, ok, err := source.Next(winCtx)
-					if err != nil {
-						select {
-						case ch <- result[T]{err: err}:
-						case <-winCtx.Done():
-						}
-						return
-					}
-					if !ok {
-						return
-					}
-					select {
-					case ch <- result[T]{val: val, ok: true}:
-					case <-winCtx.Done():
-						return
-					}
-				}
-			}()
-
-			return &tumblingWindowIter[T]{
-				ch:       ch,
-				duration: duration,
-				cancel:   cancel,
-				closer:   source.Close,
-			}
+			source := pumpSource(ctx, p, 1)
+			return &tumblingWindowIter[T]{ch: source.results(), duration: duration, close: source.close}
 		},
 	}
 }
@@ -50,38 +22,36 @@ func TumblingWindow[T any](p *Pipeline[T], duration time.Duration) *Pipeline[[]T
 type tumblingWindowIter[T any] struct {
 	ch       <-chan result[T]
 	duration time.Duration
-	cancel   context.CancelFunc
-	closer   func() error
-	done     bool
+	close    func() error
+	// window survives a Next canceled by its own context.
+	window []T
+	err    error
+	done   bool
 }
 
 func (it *tumblingWindowIter[T]) Next(ctx context.Context) (result []T, ok bool, err error) {
 	if it.done {
-		return nil, false, nil
+		return nil, false, it.err
 	}
 
-	var window []T
 	timer := time.NewTimer(it.duration)
 	defer timer.Stop()
 
 	for {
 		select {
 		case r, open := <-it.ch:
-			if !open {
-				it.done = true
-				if len(window) > 0 {
-					return window, true, nil
+			if !open || r.err != nil {
+				it.done, it.err = true, r.err
+				if len(it.window) > 0 {
+					return it.take(), true, nil
 				}
-				return nil, false, nil
+				return nil, false, it.err
 			}
-			if r.err != nil {
-				return nil, false, r.err
-			}
-			window = append(window, r.val)
+			it.window = append(it.window, r.val)
 
 		case <-timer.C:
-			if len(window) > 0 {
-				return window, true, nil
+			if len(it.window) > 0 {
+				return it.take(), true, nil
 			}
 			// Empty window — reset and keep waiting
 			timer.Reset(it.duration)
@@ -92,16 +62,21 @@ func (it *tumblingWindowIter[T]) Next(ctx context.Context) (result []T, ok bool,
 	}
 }
 
-func (it *tumblingWindowIter[T]) Close() error {
-	it.cancel()
-	return it.closer()
+func (it *tumblingWindowIter[T]) take() []T {
+	window := it.window
+	it.window = nil
+	return window
 }
+
+func (it *tumblingWindowIter[T]) Close() error { return it.close() }
 
 // SlidingWindow emits overlapping windows based on a time extraction function.
 // windowSize is the duration of each window. slideBy is how far each window advances.
+// Both must be positive.
 //
 // Values must arrive in time order.
 // Each emitted slice contains all values whose timestamp falls within [windowStart, windowStart+windowSize).
+// Empty windows are skipped, and windows keep sliding after the source ends until every value left them.
 func SlidingWindow[T any](p *Pipeline[T], timeFn func(T) time.Time, windowSize, slideBy time.Duration) *Pipeline[[]T] {
 	return &Pipeline[[]T]{
 		create: func(ctx context.Context) Iterator[[]T] {
@@ -123,43 +98,42 @@ type slidingWindowIter[T any] struct {
 	buffer     []T
 	windowEnd  time.Time
 	started    bool
-	done       bool
+	exhausted  bool
 }
 
 func (it *slidingWindowIter[T]) Next(ctx context.Context) (result []T, ok bool, err error) {
-	if it.done {
-		return nil, false, nil
+	if it.windowSize <= 0 || it.slideBy <= 0 {
+		return nil, false, goerrors.InvalidInput("window", "window size and slide must be positive")
 	}
 
 	for {
-		// Fill buffer until we have enough for a window
-		for {
+		// Pull until a value at or past the window end shows the window is complete.
+		for !it.exhausted && (len(it.buffer) == 0 || it.timeFn(it.buffer[len(it.buffer)-1]).Before(it.windowEnd)) {
 			val, ok, err := it.source.Next(ctx)
 			if err != nil {
 				return nil, false, err
 			}
 			if !ok {
-				it.done = true
+				it.exhausted = true
 				break
 			}
-			ts := it.timeFn(val)
 			if !it.started {
-				it.windowEnd = ts.Add(it.windowSize)
+				it.windowEnd = it.timeFn(val).Add(it.windowSize)
 				it.started = true
 			}
 			it.buffer = append(it.buffer, val)
-
-			// If this value is past current window end, emit the window
-			if !ts.Before(it.windowEnd) {
-				break
-			}
 		}
 
-		if !it.started || len(it.buffer) == 0 {
+		if len(it.buffer) == 0 {
 			return nil, false, nil
 		}
 
-		// Collect values in current window
+		// Jump over empty windows.
+		if first := it.timeFn(it.buffer[0]); !first.Before(it.windowEnd) {
+			it.windowEnd = it.windowEnd.Add((first.Sub(it.windowEnd)/it.slideBy + 1) * it.slideBy)
+			continue
+		}
+
 		windowStart := it.windowEnd.Add(-it.windowSize)
 		var window []T
 		for _, v := range it.buffer {
@@ -184,10 +158,6 @@ func (it *slidingWindowIter[T]) Next(ctx context.Context) (result []T, ok bool, 
 
 		if len(window) > 0 {
 			return window, true, nil
-		}
-
-		if it.done {
-			return nil, false, nil
 		}
 	}
 }
