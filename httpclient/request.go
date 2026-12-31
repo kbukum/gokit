@@ -25,6 +25,8 @@ type Request struct {
 	Body any
 	// Auth overrides the client-level auth for this request.
 	Auth *AuthConfig
+	// Idempotent marks a POST or PATCH that is safe to send again, so the retry policy applies to it.
+	Idempotent bool
 	// RequireStreamCompletion delegates success to the protocol owner. It must call Complete after its reader exits, even on cancellation. EOF alone cannot certify protocol success.
 	RequireStreamCompletion bool
 }

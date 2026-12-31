@@ -359,7 +359,8 @@ func (c *client) remove(ctx context.Context, ref string) error {
 // do issues a non-streaming request through the httpclient adapter. A non-2xx
 // response is surfaced as a typed [Error] carrying the status only; a transport failure preserves its cause for errors.Is inspection.
 func (c *client) do(ctx context.Context, method, path string, body any) (*httpclient.Response, error) {
-	resp, err := c.http.Do(ctx, httpclient.Request{Method: method, Path: path, Body: body})
+	// Every POST through do (configure, unload) sets a state, so repeating it is safe.
+	resp, err := c.http.Do(ctx, httpclient.Request{Method: method, Path: path, Body: body, Idempotent: true})
 	if err != nil {
 		if resp != nil {
 			return nil, &Error{Status: resp.StatusCode}

@@ -107,6 +107,8 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **httpclient**: retries apply only to idempotent methods, or requests marked `Request.Idempotent` (`WithIdempotent`), and never to `io.Reader` bodies.
+- **resilience**: typed client errors no longer count against circuit breakers; set `CircuitBreakerConfig.IsFailure` to change that.
 - **auth/oidc**: GitHub and other numeric user IDs are exact integers (`123456789`) instead of float notation (`1.23456789e+08`). Migrate stored subjects by parsing the old value as a float and formatting it as an integer; values below 2^53 convert exactly. Non-integer IDs are an error.
 - **encryption**: `NewService`, `NewChaCha20` and `New` require a passphrase of at least 15 bytes. Re-encrypt data sealed with a shorter one before upgrading.
 - **authz**: invalid policies fail `NewEngine`; deny policies with missing attributes now deny.
@@ -189,6 +191,8 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Fixed
 
+- **httpclient**: a retried POST no longer repeats side effects, and a retry can no longer send an empty body that the server accepts as success.
+- **resilience / httpclient**: 404s and other client errors no longer open circuit breakers.
 - **llm**: unchanged metadata repeated on streamed chunks no longer consumes the output budget. New metadata and output remain bounded.
 - **media**: SRT and WebVTT parsing rejects cue timestamps with minutes or seconds above 59, so a parsed track always serializes to timestamps that parse again.
 - **messaging/nats/jetstream**: stopping `Consume` no longer strands messages from its current fetch until `AckWait`. It finishes the fetch (at most `FetchWait`) and naks every unhandled message, so other consumers get them promptly.

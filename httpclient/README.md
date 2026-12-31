@@ -54,8 +54,11 @@ client, err := httpclient.New(httpclient.Config{
         WithRetry(*httpclient.DefaultRetryConfig()).
         WithCircuitBreaker(*httpclient.DefaultCircuitBreakerConfig("my-api")),
 })
-// Retry on transient errors (5xx, timeouts, connection failures)
-// Circuit breaker opens after repeated failures
+// Retry transient errors (5xx, timeouts, connection failures) of GET, HEAD, OPTIONS,
+// TRACE, PUT and DELETE; mark a safe POST or PATCH with Request.Idempotent.
+// io.Reader bodies are never resent.
+// The circuit breaker opens after repeated dependency failures; 4xx responses
+// other than 429 do not count.
 ```
 
 ### SSE Streaming

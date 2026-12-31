@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/kbukum/gokit/resilience"
@@ -77,14 +78,19 @@ func New(cfg Config, opts ...Option) (*Adapter, error) {
 		streamClock: util.MonotonicClock{},
 	}
 
-	// A retry block loaded from config carries no predicate (RetryIf is not
-	// serializable). Default it to the HTTP-aware IsRetryable so config-driven
-	// clients retry only genuinely retryable failures rather than every error.
-	// Clone the policy first so defaulting the callback never mutates — or races
+	// Config-loaded retry and breaker blocks carry no predicates (functions are not
+	// serializable). Default them to the HTTP-aware IsRetryable, so only transient
+	// failures are retried or count against the breaker, not a 404 or a bad request.
+	// Clone the policy first so defaulting a callback never mutates — or races
 	// — a source policy shared across concurrently constructed adapters.
-	if p := c.config.ResiliencePolicy; p != nil && p.Retry != nil && p.Retry.RetryIf == nil {
+	if p := c.config.ResiliencePolicy; p != nil {
 		cloned := p.Clone()
-		cloned.Retry.RetryIf = IsRetryable
+		if cloned.Retry != nil && cloned.Retry.RetryIf == nil {
+			cloned.Retry.RetryIf = IsRetryable
+		}
+		if cloned.CircuitBreaker != nil && cloned.CircuitBreaker.IsFailure == nil {
+			cloned.CircuitBreaker.IsFailure = isDependencyFailure
+		}
 		c.config.ResiliencePolicy = cloned
 	}
 
@@ -103,11 +109,45 @@ func New(cfg Config, opts ...Option) (*Adapter, error) {
 // Do executes an HTTP request and returns the complete response. Buffered
 // requests run through the configured resilience.Policy — rate limiter, bulkhead,
 // circuit breaker, timeout, and retry, in that order — so every configured
-// primitive is honored in the policy's documented sequence.
+// primitive is honored in the policy's documented sequence. Retry applies only to
+// idempotent methods, or requests marked Idempotent, whose body can be sent again.
 func (c *Adapter) Do(ctx context.Context, req Request) (*Response, error) {
-	return resilience.Execute(ctx, c.config.ResiliencePolicy, func(callCtx context.Context) (*Response, error) {
+	var retry *resilience.RetryConfig
+	if p := c.config.ResiliencePolicy; p != nil && repeatable(req) {
+		retry = p.Retry
+	}
+	return resilience.ExecuteWithRetry(ctx, c.config.ResiliencePolicy, retry, func(callCtx context.Context) (*Response, error) {
 		return c.executeRequest(callCtx, req)
 	})
+}
+
+// repeatable reports whether sending req again is safe and sends the same bytes.
+func repeatable(req Request) bool {
+	switch req.Method {
+	case "", http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace, http.MethodPut, http.MethodDelete:
+	default:
+		if !req.Idempotent {
+			return false
+		}
+	}
+	switch body := req.Body.(type) {
+	case *MultipartBody:
+		return !slices.ContainsFunc(body.Files, func(f FileField) bool { return f.Data == nil && f.Reader != nil })
+	case io.Reader:
+		// A consumed reader would resend an empty or partial body.
+		return false
+	default:
+		return true
+	}
+}
+
+// isDependencyFailure counts transport errors, timeouts, 429 and 5xx against the breaker; other statuses are the caller's fault.
+func isDependencyFailure(err error) bool {
+	var e *Error
+	if errors.As(err, &e) {
+		return e.Retryable || e.Code == ErrCodeTimeout || e.Code == ErrCodeConnection || e.StatusCode >= http.StatusInternalServerError
+	}
+	return resilience.DefaultIsFailure(err)
 }
 
 // DoStream executes an HTTP request and returns a streaming response.

@@ -5,6 +5,7 @@ package resilience
 import (
 	"context"
 	"errors"
+	"net/http"
 	"sync"
 	"time"
 
@@ -53,6 +54,17 @@ type CircuitBreakerConfig struct {
 	HalfOpenMaxCalls int `json:"half_open_max_calls,omitempty" yaml:"half_open_max_calls" mapstructure:"half_open_max_calls"`
 	// OnStateChange is called when state changes.
 	OnStateChange func(name string, from, to State) `json:"-" yaml:"-" mapstructure:"-"`
+	// IsFailure reports whether an error counts against the dependency. Errors it rejects count as successful calls. Nil uses DefaultIsFailure.
+	IsFailure func(error) bool `json:"-" yaml:"-" mapstructure:"-"`
+}
+
+// DefaultIsFailure counts errors that say the dependency is unhealthy. A typed client error, such as not found or invalid input, does not; 408 and 429 do.
+func DefaultIsFailure(err error) bool {
+	if appErr, ok := apperr.AsAppError(err); ok && appErr != nil {
+		status := appErr.HTTPStatus()
+		return status >= http.StatusInternalServerError || status == http.StatusRequestTimeout || status == http.StatusTooManyRequests
+	}
+	return true
 }
 
 // DefaultCircuitBreakerConfig returns sensible defaults.
@@ -94,6 +106,9 @@ func NewCircuitBreaker(config CircuitBreakerConfig) *CircuitBreaker {
 	}
 	if config.HalfOpenMaxCalls <= 0 {
 		config.HalfOpenMaxCalls = 1
+	}
+	if config.IsFailure == nil {
+		config.IsFailure = DefaultIsFailure
 	}
 
 	return &CircuitBreaker{
@@ -179,7 +194,7 @@ func (cb *CircuitBreaker) recordResult(generation uint64, err error) {
 		}
 		return
 	}
-	if err != nil {
+	if err != nil && cb.config.IsFailure(err) {
 		cb.onFailure()
 	} else {
 		cb.onSuccess()
