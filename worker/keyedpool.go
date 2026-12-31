@@ -68,8 +68,8 @@ func NewKeyedPool[K comparable, I, O any](pool *Pool[I, O]) *KeyedPool[K, I, O] 
 // and attached=true when a prior submission was found.
 //
 // Cancellation:
-// canceling the returned handle (or any caller's submission ctx via Cancel) terminates the single shared attempt for ALL attached observers
-// — the documented semantic for coalesced work.
+// the shared work outlives each submitter's ctx; canceling the returned handle, Cancel(key) or stopping the pool ends
+// the single attempt for ALL attached observers.
 //
 // Concurrency: KeyedPool.mu is released across pool.Submit, so submissions
 // for different keys never serialize on each other (F-076 #64). Same-key
@@ -91,7 +91,9 @@ func (k *KeyedPool[K, I, O]) SubmitOrAttach(ctx context.Context, key K, task I) 
 
 	// Reserve under the lock so concurrent same-key callers attach instead of double-submitting.
 	// We derive a cancellable ctx so Cancel(key) can interrupt Submit during phase 1.
-	submitCtx, cancelSubmit := context.WithCancel(ctx)
+	// The shared work belongs to every attached caller, so it outlives this caller's ctx; only Cancel, the handle or
+	// the pool end it. While this caller is still blocked submitting, its ctx still releases it.
+	submitCtx, cancelSubmit := context.WithCancel(context.WithoutCancel(ctx))
 	entry := &keyedEntry[O]{
 		ready:        make(chan struct{}),
 		cancelSubmit: cancelSubmit,
@@ -99,7 +101,9 @@ func (k *KeyedPool[K, I, O]) SubmitOrAttach(ctx context.Context, key K, task I) 
 	k.inflight[key] = entry
 	k.mu.Unlock()
 
+	stopWatching := context.AfterFunc(ctx, cancelSubmit)
 	h, submitErr := k.pool.Submit(submitCtx, task)
+	stopWatching()
 	if submitErr != nil {
 		// Phase 1 failure: clear the entry first, then publish the error.
 		// New callers post-clear see no entry;

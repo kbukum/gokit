@@ -3,7 +3,10 @@ package worker
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
+
+	goerrors "github.com/kbukum/gokit/errors"
 )
 
 // FanOut sends the same input to N handlers concurrently. Returns when all complete.
@@ -160,7 +163,8 @@ type PipelineStage struct {
 }
 
 // NewPipeline chains handlers: output of stage N is input to stage N+1.
-// Events from all stages are merged into the composite emit.
+// Events from all stages are merged into the composite emit. A stage that emits no result, or a final result that is
+// not an O, fails the pipeline.
 //
 // Due to Go's generics limitations,
 // pipeline stages use any internally with runtime type assertions. For compile-time safety,
@@ -171,10 +175,11 @@ func NewPipeline[I, O any](name string, stages ...PipelineStage) Handler[I, O] {
 
 		for _, stage := range stages {
 			var stageResult any
+			emitted := false
 
 			stageEmit := func(e Event[any]) {
 				if e.Type == EventResult {
-					stageResult = e.Data
+					stageResult, emitted = e.Data, true
 					return
 				}
 				// Forward non-result events
@@ -193,14 +198,17 @@ func NewPipeline[I, O any](name string, stages ...PipelineStage) Handler[I, O] {
 				return err
 			}
 
-			if stageResult != nil {
-				current = stageResult
+			if !emitted {
+				return goerrors.Internal(fmt.Errorf("worker: pipeline %q stage %q produced no result", name, stage.Name))
 			}
+			current = stageResult
 		}
 
-		if final, ok := current.(O); ok {
-			emit(resultEvent(final))
+		final, ok := current.(O)
+		if !ok {
+			return goerrors.Internal(fmt.Errorf("worker: pipeline %q produced a %T result", name, current))
 		}
+		emit(resultEvent(final))
 		return nil
 	})
 }
