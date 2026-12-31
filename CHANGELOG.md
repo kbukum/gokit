@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **mcp**: handler error text no longer reaches clients; return an `AppError` whose message is safe to show.
 - **database**: list every filterable field in `AllowedFilters`; an empty list now rejects all filter conditions.
 - **httpclient, vectorstore/qdrant, storage/supabase, auth/oidc**: cross-origin redirects now fail instead of being followed.
 - **server**: proxies are not trusted by default; set `Config.TrustedProxies` to read forwarded client IPs. `allow_credentials` with `"*"` or no origins fails validation.
@@ -168,6 +169,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Security
 
+- **mcp**: tool, interactive tool, resource and prompt failures send clients only a typed error's public message; causes go to the audit sink and the logger (`handlers.WithLogger`). Interactive tools validate arguments on every round trip, so a client cannot skip validation by sending `inputResponses`.
 - **database**: an empty `query.Config.AllowedFilters` allows no field instead of every column, and `FindOneBy` rejects unsafe column names, which allowed SQL injection.
 - **httpclient, vectorstore/qdrant, storage/supabase, auth/oidc**: default clients refuse cross-origin redirects, so API key headers, client secrets and request bodies stay at the configured origin. `security.SameOriginRedirect` is the shared policy.
 - **server**: CORS no longer echoes any origin with credentials, and responses send `Vary: Origin`. Gin no longer trusts every proxy, so forwarded headers cannot spoof the client IP used by rate limiting.

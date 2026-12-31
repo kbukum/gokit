@@ -32,7 +32,8 @@ func (h *Handler) wrapResourceHandler(uri string, handler sdkmcp.ResourceHandler
 		res, err := handler(ctx, req)
 		if err != nil {
 			h.policy.AuditAccess(ctx, security.AccessAuditEvent{Kind: security.AccessKindResource, Target: uri, Outcome: security.OutcomeToolError, Reason: err.Error()})
-			return nil, err
+			h.logFailure(ctx, security.AccessKindResource, uri, err)
+			return nil, publicError(err, "resource read failed")
 		}
 		h.policy.AuditAccess(ctx, security.AccessAuditEvent{Kind: security.AccessKindResource, Target: uri, Outcome: security.OutcomeSuccess, Reason: ""})
 		return res, nil

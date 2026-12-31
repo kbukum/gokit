@@ -99,26 +99,25 @@ func TestInteractiveHandlerSchemaValidation(t *testing.T) {
 	}
 }
 
-// TestInteractiveHandlerReinvocationSkipsValidation proves a retry carrying
-// InputResponses bypasses schema validation on the echoed original arguments.
-func TestInteractiveHandlerReinvocationSkipsValidation(t *testing.T) {
+// TestInteractiveHandlerReinvocationIsValidated proves client-supplied InputResponses do not bypass schema validation.
+func TestInteractiveHandlerReinvocationIsValidated(t *testing.T) {
 	t.Parallel()
 	sink := &auditSink{}
 	h := newHandler(t, nil, &security.Policy{Auditor: sink})
 	inputSchema := schema.JSON{"type": "object", "required": []any{"prompt"}}
 	params := &sdkmcp.CallToolParamsRaw{
 		Name:      "chat",
-		Arguments: []byte(`{"other":1}`), // would fail validation on a first call
+		Arguments: []byte(`{"other":1}`),
 		InputResponses: sdkmcp.InputResponseMap{
 			"roots": &sdkmcp.ListRootsResult{},
 		},
 	}
 	res := invokeInteractive(t, h, "chat", inputSchema, okInteractive, params)
-	if res.IsError {
-		t.Fatalf("re-invocation must skip validation, got error %q", resultText(res))
+	if !res.IsError || !strings.Contains(resultText(res), "validation error") {
+		t.Fatalf("re-invocation must validate arguments, got %q", resultText(res))
 	}
-	if sink.last().Attributes["outcome"] != security.OutcomeSuccess {
-		t.Errorf("expected success outcome, got %q", sink.last().Attributes["outcome"])
+	if sink.last().Attributes["outcome"] != security.OutcomeInvalidInput {
+		t.Errorf("expected invalid_input outcome, got %q", sink.last().Attributes["outcome"])
 	}
 }
 
@@ -203,8 +202,8 @@ func TestInteractiveHandlerFnError(t *testing.T) {
 		return nil, errors.New("handler blew up")
 	}
 	res := invokeInteractive(t, h, "chat", nil, fn, &sdkmcp.CallToolParamsRaw{Name: "chat"})
-	if !res.IsError || !strings.Contains(resultText(res), "handler blew up") {
-		t.Fatalf("expected fn error surfaced, got %q", resultText(res))
+	if !res.IsError || resultText(res) != "tool execution failed" {
+		t.Fatalf("expected generic fn error, got %q", resultText(res))
 	}
 	if sink.last().Attributes["outcome"] != security.OutcomeToolError {
 		t.Errorf("expected tool_error outcome, got %q", sink.last().Attributes["outcome"])

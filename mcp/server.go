@@ -46,7 +46,7 @@ func NewServer(name, version string, registry *tool.Registry, opts ...ServerOpti
 	sdkServer := sdkmcp.NewServer(impl, cfg.serverOptions())
 
 	policy := cfg.policy
-	handler := handlers.New(sdkServer, registry, &policy, cfg.prefix)
+	handler := handlers.New(sdkServer, registry, &policy, cfg.prefix, handlers.WithLogger(cfg.logger))
 	handler.Register(cfg.prompts, cfg.resources, cfg.resourceTemplates)
 
 	return &Server{sdk: sdkServer, handler: handler}, nil
