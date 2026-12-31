@@ -12,11 +12,13 @@ import (
 )
 
 func (b *Backend) Describe(revision string) (string, error) {
-	args := []string{"describe"}
-	if revision != "" {
-		args = append(args, revision)
+	var out []byte
+	var err error
+	if revision == "" {
+		out, err = b.run(context.Background(), "describe")
+	} else {
+		out, err = b.runRevision([]string{"describe"}, "revision", revision)
 	}
-	out, err := b.run(context.Background(), args...)
 	if err != nil {
 		return "", err
 	}
@@ -24,7 +26,7 @@ func (b *Backend) Describe(revision string) (string, error) {
 }
 
 func (b *Backend) RevParse(spec string) (model.Oid, error) {
-	out, err := b.run(context.Background(), "rev-parse", spec)
+	out, err := b.runRevision([]string{"rev-parse", "--verify"}, "spec", spec)
 	if err != nil {
 		return model.Oid{}, err
 	}
@@ -32,7 +34,7 @@ func (b *Backend) RevParse(spec string) (model.Oid, error) {
 }
 
 func (b *Backend) Grep(pattern string, paths ...string) ([]model.GrepMatch, error) {
-	args := []string{"grep", "-n", "--", pattern}
+	args := []string{"grep", "-n", "-e", pattern}
 	if len(paths) > 0 {
 		args = append(args, "--")
 		args = append(args, paths...)
@@ -78,7 +80,7 @@ func (b *Backend) Grep(pattern string, paths ...string) ([]model.GrepMatch, erro
 }
 
 func (b *Backend) Show(spec string) ([]byte, error) {
-	return b.run(context.Background(), "show", spec)
+	return b.runRevision([]string{"show"}, "spec", spec, "--")
 }
 
 func parseOID(text string) (model.Oid, error) {

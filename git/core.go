@@ -15,5 +15,6 @@ type Repository interface {
 // Executor provides a raw git command escape hatch.
 type Executor interface {
 	// Exec runs the git CLI with the provided arguments in the repository root.
+	// Arguments reach git unchecked, so never build them from untrusted input.
 	Exec(args ...string) ([]byte, error)
 }
