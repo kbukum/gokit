@@ -52,8 +52,37 @@ func TestGinCORS(t *testing.T) {
 	req.Header.Set("Origin", "https://anywhere")
 	w = httptest.NewRecorder()
 	r2.ServeHTTP(w, req)
-	if w.Header().Get("Access-Control-Allow-Origin") != "https://anywhere" {
+	if w.Header().Get("Access-Control-Allow-Origin") != "*" {
 		t.Errorf("wildcard should allow any origin")
+	}
+}
+
+func TestCORSNeverSharesCredentialsWithWildcard(t *testing.T) {
+	handler := CORS(&CORSConfig{AllowedOrigins: []string{"*"}, AllowCredentials: true})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	req := httptest.NewRequest(http.MethodGet, "/", http.NoBody)
+	req.Header.Set("Origin", "https://evil.example")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if got := w.Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Errorf("Allow-Origin = %q, want none", got)
+	}
+	if w.Header().Get("Access-Control-Allow-Credentials") != "" {
+		t.Error("credentials must not be allowed")
+	}
+}
+
+func TestCORSVariesByOrigin(t *testing.T) {
+	handler := CORS(&CORSConfig{AllowedOrigins: []string{"https://app.example"}})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	for _, origin := range []string{"", "https://app.example", "https://other.example"} {
+		req := httptest.NewRequest(http.MethodGet, "/", http.NoBody)
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		if got := w.Header().Get("Vary"); got != "Origin" {
+			t.Errorf("origin %q: Vary = %q, want Origin", origin, got)
+		}
 	}
 }
 

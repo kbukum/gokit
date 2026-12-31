@@ -56,7 +56,7 @@ defer comp.Stop(ctx)
 | Symbol | Description |
 | --- | --- |
 | `Server` | Wraps Gin engine + `http.ServeMux` with h2c |
-| `Config` | Host, Port, timeouts, max body bytes, h2c toggle, CORS, Docs |
+| `Config` | Host, Port, timeouts, max body bytes, h2c toggle, CORS, trusted proxies, Docs |
 | `DocsConfig` | Controls API documentation serving (`docs.enabled`) |
 | `Component` | Managed lifecycle — `Start`, `Stop`, `Health` |
 | `New(cfg, log)` | Create a server instance |
@@ -64,6 +64,15 @@ defer comp.Stop(ctx)
 | `RespondOK(c, data)` | JSON 200 response |
 | `MountDocs(engine, log, ...APIDoc)` | Mount interactive API docs (powered by [Scalar](https://github.com/scalar/scalar)) |
 | `APIDoc` | Spec definition: Title, Spec, UIPath, Host, BasePath, HideAI, Theme |
+
+### Client IP behind a proxy
+
+Client IPs (rate limiting, logs) come from the TCP peer. List your load balancers in `trusted_proxies` (IPs or CIDRs) to honor their `X-Forwarded-For` and `X-Real-IP`; headers from any other peer are ignored.
+
+```yaml
+server:
+  trusted_proxies: ["10.0.0.0/8"]
+```
 
 ### API Documentation
 
@@ -131,7 +140,7 @@ server.MountDocs(engine, log,
 | `WithMissingPolicy(policy)` | `RejectMissing` (default) or `AcceptMissing`, which dispatches credential-less requests without an identity |
 | `Auth[T](validator, setClaims)` | Require a header-only bearer credential in Gin; validation receives the request context |
 | `OptionalAuth[T](validator, setClaims)` | Accept a missing header, never malformed or invalid presented credentials |
-| `CORS(CORSConfig)` | Cross-origin resource sharing |
+| `CORS(CORSConfig)` | Cross-origin resource sharing. `"*"` never applies to credentialed requests; `allow_credentials` needs explicit origins |
 | `Recovery()` | Panic recovery |
 | `Tracing(TracingConfig)` | Inject a tracer and optional propagator, registered-route classifier and authenticated-parent policy; returns middleware and a configuration error |
 | `RequestLogger(log)` | Log registered routes and context-derived identifiers without raw URLs or request-header IDs |

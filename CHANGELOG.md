@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **server**: proxies are not trusted by default; set `Config.TrustedProxies` to read forwarded client IPs. `allow_credentials` with `"*"` or no origins fails validation.
 - **tool**: `Registry.Call` applies the tool's `WithToolPolicy` policy to the invocation itself, after schema validation, authorization and approval; callers that wrapped `Call` with `PolicyFor` must stop. `Call` takes `WithFallbackPolicy` and `WithAttemptTimeout` options.
 - **ai**: `Model` is a descriptor with family, variant, digest, task, input and output modalities, and parameters. `Capabilities` fields are tri-state `Fact`s and `Known` values that record their `Source`; the zero value is unknown and never supported. `MaxInputTokens` and the `ReasoningTokens` flag are replaced by `ContextLength`, `Reasoning` and `Capabilities.InputBudget`, which `agent` uses for compaction.
 - **workload**: `ModelInfo.Model` describes each listed model. **workload/dmr** fills it, reads human-readable sizes, accepts an `EndpointPolicy`, and `Error` no longer carries a response body.
@@ -165,6 +166,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Security
 
+- **server**: CORS no longer echoes any origin with credentials, and responses send `Vary: Origin`. Gin no longer trusts every proxy, so forwarded headers cannot spoof the client IP used by rate limiting.
 - **git**: CLI-backed operations reject revisions, targets and specs that start with `-` and pass them after `--end-of-options`, so a ref such as `--exec=…` or `--output=…` can no longer run commands or write files. `Grep` passes the pattern with `-e`.
 - **agent**: tool calls go through `tool.Registry.Call`, so schema validation, authorization, sensitivity predicates and destructive-tool approval now apply. They deny by default.
 - **ci**: workflows grant write permissions only to the jobs that need them and persist no checkout credentials, the release `set_version` input is validated instead of being spliced into a script, and the cosign installer pin now matches its release tag.

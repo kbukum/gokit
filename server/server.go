@@ -66,6 +66,11 @@ func New(cfg *Config, log *logging.Logger) *Server {
 	}
 
 	engine := gin.New()
+	// Gin trusts every proxy by default, which lets any client spoof its IP. Config.Validate rejects a bad list; New then trusts none.
+	if err := engine.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		log.Error("Invalid trusted proxies; trusting none", map[string]any{"error": err.Error()})
+		_ = engine.SetTrustedProxies(nil)
+	}
 	engine.Use(func(c *gin.Context) {
 		middleware.SetMetricRoute(c.Request, c.FullPath())
 		c.Next()
