@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/kbukum/gokit/security"
 	"github.com/kbukum/gokit/vectorstore"
 )
 
@@ -51,7 +52,7 @@ func NewStore(cfg Config) (*Store, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	return &Store{baseURL: strings.TrimRight(cfg.URL, "/"), apiKey: cfg.APIKey, metric: cfg.Metric, limits: vectorstore.DefaultLimits(), client: &http.Client{Timeout: cfg.Timeout}}, nil
+	return &Store{baseURL: strings.TrimRight(cfg.URL, "/"), apiKey: cfg.APIKey, metric: cfg.Metric, limits: vectorstore.DefaultLimits(), client: &http.Client{Timeout: cfg.Timeout, CheckRedirect: security.SameOriginRedirect}}, nil
 }
 
 // EnsureCollection ensures a collection exists, creating it if missing.

@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/kbukum/gokit/security"
 )
 
 // maxRefreshResponseBytes bounds how much of the token endpoint's refresh
@@ -63,7 +65,7 @@ type RefreshConfig struct {
 }
 
 // defaultRefreshClient is used when RefreshConfig.HTTPClient is nil.
-var defaultRefreshClient = &http.Client{Timeout: 10 * time.Second}
+var defaultRefreshClient = &http.Client{Timeout: 10 * time.Second, CheckRedirect: security.SameOriginRedirect}
 
 // RefreshToken exchanges a refresh token for new access + refresh tokens. It supports both JSON
 // and form-encoded response formats from the provider.

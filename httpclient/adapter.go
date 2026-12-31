@@ -5,12 +5,14 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
 
 	"github.com/kbukum/gokit/resilience"
+	"github.com/kbukum/gokit/security"
 	"github.com/kbukum/gokit/util"
 )
 
@@ -66,8 +68,9 @@ func New(cfg Config, opts ...Option) (*Adapter, error) {
 
 	c := &Adapter{
 		httpClient: &http.Client{
-			Transport: transport,
-			Timeout:   cfg.Timeout,
+			Transport:     transport,
+			Timeout:       cfg.Timeout,
+			CheckRedirect: security.SameOriginRedirect,
 		},
 		baseURL:     cfg.BaseURL,
 		config:      cfg,
@@ -128,11 +131,10 @@ func (c *Adapter) executeRequest(ctx context.Context, req Request) (*Response, e
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
-		err = redactURLError(err)
 		if ctx.Err() != nil {
-			return nil, NewTimeoutError(err)
+			return nil, NewTimeoutError(redactURLError(err))
 		}
-		return nil, NewConnectionError(err)
+		return nil, connectionError(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -157,6 +159,15 @@ func (c *Adapter) executeRequest(ctx context.Context, req Request) (*Response, e
 	}
 
 	return result, nil
+}
+
+// connectionError classifies a failed round trip with query values redacted. A refused redirect is permanent, so it is never retried.
+func connectionError(err error) *Error {
+	connErr := NewConnectionError(redactURLError(err))
+	if errors.Is(err, security.ErrCrossOriginRedirect) {
+		connErr.Retryable = false
+	}
+	return connErr
 }
 
 // buildRequest constructs an *http.Request from the adapter config and request.
