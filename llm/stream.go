@@ -98,7 +98,7 @@ func (a *Adapter) streamDecoder(resp *httpclient.StreamResponse) (func() (stream
 		if resp.Body == nil {
 			return nil, ErrNoStreamBody
 		}
-		limit := a.rest.HTTP().GetConfig().Stream.MaxFrameBytes
+		limit := a.http.GetConfig().Stream.MaxFrameBytes
 		scanner := bufio.NewScanner(resp.Body)
 		scanner.Buffer(make([]byte, 0, min(4096, limit+2)), limit+2)
 		return func() (streamChunk, error) {

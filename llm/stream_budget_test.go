@@ -31,9 +31,9 @@ func TestStreamBudgetReleasesAbandonedConsumer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		httpclient.WithStreamClock(clock)(a.REST().HTTP())
+		httpclient.WithStreamClock(clock)(a.HTTP())
 		closed := make(chan struct{})
-		a.REST().HTTP().Unwrap().Transport = modelRoundTrip(func(r *http.Request) (*http.Response, error) {
+		a.HTTP().Unwrap().Transport = modelRoundTrip(func(r *http.Request) (*http.Response, error) {
 			reader, writer := io.Pipe()
 			go func() {
 				_, writeErr := io.WriteString(writer, strings.Repeat("{\"content\":\"x\"}\n", 3))

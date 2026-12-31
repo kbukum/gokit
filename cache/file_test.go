@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -207,6 +208,35 @@ func TestFileStoreCleanupExpired(t *testing.T) {
 	}
 	if removed != 3 {
 		t.Fatalf("CleanupExpired removed %d, want 3", removed)
+	}
+}
+
+func TestFileStoreCleanupExpiredResumesAfterItsBound(t *testing.T) {
+	t.Parallel()
+
+	now := time.Unix(400, 0)
+	store := newTestFileStore(t, FileConfig{}, now)
+	ctx := context.Background()
+	for i := range 6 {
+		ttl := time.Second
+		if i%2 == 0 {
+			ttl = time.Hour
+		}
+		if err := store.Set(ctx, fmt.Sprintf("key-%d", i), []byte("v"), ttl); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store.clock = func() time.Time { return now.Add(2 * time.Second) }
+	removed := 0
+	for range 6 {
+		n, err := store.CleanupExpired(ctx, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		removed += n
+	}
+	if removed != 3 {
+		t.Fatalf("removed %d over repeated bounded passes, want every expired entry", removed)
 	}
 }
 
