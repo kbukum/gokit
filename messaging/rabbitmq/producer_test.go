@@ -67,7 +67,7 @@ func (ch *fakeRabbitChannel) QueueBind(_ string, key string, _ string, _ bool, _
 	return nil
 }
 
-func (ch *fakeRabbitChannel) PublishWithContext(ctx context.Context, exchange, key string, _ bool, _ bool, msg amqp.Publishing) error {
+func (ch *fakeRabbitChannel) Publish(ctx context.Context, exchange, key string, msg amqp.Publishing) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -192,8 +192,8 @@ func TestProducerPublishMethodsDeclareQueueAndPublish(t *testing.T) {
 	if err := json.Unmarshal(ch.published[0].msg.Body, &decoded); err != nil || decoded["id"] != "1" {
 		t.Fatalf("json payload = %#v err %v", decoded, err)
 	}
-	if len(ch.declaredQueues) != 3 {
-		t.Fatalf("declared queues = %v, want one per topic", ch.declaredQueues)
+	if len(ch.declaredQueues) != 0 {
+		t.Fatalf("declared queues = %v; with an exchange, consumers own the queues", ch.declaredQueues)
 	}
 	if got := ch.published[2].msg.Headers["event-id"]; got != "evt-1" {
 		t.Fatalf("event-id = %v", got)

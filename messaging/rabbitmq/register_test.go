@@ -12,7 +12,7 @@ func TestRegisterWithExplicitConfigConstructs(t *testing.T) {
 	t.Parallel()
 
 	reg := messaging.NewRegistry()
-	cfg := &Config{URL: "amqp://127.0.0.1:1/", AllowInsecureDev: true}
+	cfg := &Config{URL: "amqp://127.0.0.1:1/", AllowInsecureDev: true, Exchange: "events"}
 	if err := Register(reg, *cfg); err != nil {
 		t.Fatalf("register rabbitmq: %v", err)
 	}
@@ -48,8 +48,8 @@ func TestRegisterWithExplicitConfigConstructs(t *testing.T) {
 	if !ok {
 		t.Fatalf("consumer type = %T, want *Consumer", consumer)
 	}
-	if rabbitConsumer.cfg.QueueName != "workers" {
-		t.Fatalf("queue name = %q, want common consumer_group", rabbitConsumer.cfg.QueueName)
+	if rabbitConsumer.cfg.QueueName != "workers.events" {
+		t.Fatalf("queue name = %q, want group and topic", rabbitConsumer.cfg.QueueName)
 	}
 	if err := consumer.Close(); err != nil {
 		t.Fatalf("close rabbitmq consumer: %v", err)

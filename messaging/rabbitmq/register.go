@@ -38,6 +38,10 @@ func Register(registry *messaging.Registry, configs ...Config) error {
 		if err != nil {
 			return nil, err
 		}
+		// Each group gets its own queue per topic, so topics never share a queue.
+		if common.ConsumerGroup != "" {
+			applied.QueueName = common.ConsumerGroup + "." + topic
+		}
 		return NewConsumer(applied, topic)
 	})
 }
