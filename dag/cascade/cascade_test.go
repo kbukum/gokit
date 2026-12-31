@@ -89,7 +89,10 @@ func TestCascade_BasicExecution(t *testing.T) {
 		MergeStrategy(mergeResults).
 		Build()
 
-	result, trace := cascade.Execute(context.Background(), analysisInput{Content: "test"})
+	result, trace, err := cascade.Execute(context.Background(), analysisInput{Content: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if len(trace.StagesExecuted) != 2 {
 		t.Errorf("expected 2 stages executed, got %d: %v", len(trace.StagesExecuted), trace.StagesExecuted)
@@ -122,7 +125,10 @@ func TestCascade_EarlyExit(t *testing.T) {
 		MergeStrategy(mergeResults).
 		Build()
 
-	result, trace := cascade.Execute(context.Background(), analysisInput{})
+	result, trace, err := cascade.Execute(context.Background(), analysisInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if !trace.EarlyExit {
 		t.Error("expected early exit")
@@ -171,7 +177,7 @@ func TestCascade_EarlyExitWithFinalStage(t *testing.T) {
 		MergeStrategy(mergeResults).
 		Build()
 
-	_, trace := cascade.Execute(context.Background(), analysisInput{})
+	_, trace, _ := cascade.Execute(context.Background(), analysisInput{})
 
 	if !tier1Ran {
 		t.Error("tier1 should have run")
@@ -243,7 +249,7 @@ func TestCascade_ConditionalNodes(t *testing.T) {
 	audioRan = false
 
 	// Neither.
-	_, trace := cascade.Execute(context.Background(), analysisInput{HasVideo: false, HasAudio: false})
+	_, trace, _ := cascade.Execute(context.Background(), analysisInput{HasVideo: false, HasAudio: false})
 	if videoRan || audioRan {
 		t.Error("no analyzers should run")
 	}
@@ -277,7 +283,10 @@ func TestCascade_ParallelWithinStage(t *testing.T) {
 		close(startCh)
 	}()
 
-	result, trace := cascade.Execute(context.Background(), analysisInput{})
+	result, trace, err := cascade.Execute(context.Background(), analysisInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if len(trace.NodeResults) != 2 {
 		t.Errorf("expected 2 node results, got %d", len(trace.NodeResults))
@@ -308,7 +317,7 @@ func TestCascade_InternalEdges(t *testing.T) {
 		MergeStrategy(mergeResults).
 		Build()
 
-	_, trace := cascade.Execute(context.Background(), analysisInput{})
+	_, trace, _ := cascade.Execute(context.Background(), analysisInput{})
 
 	if len(order) != 2 || order[0] != "dire" || order[1] != "temporal" {
 		t.Errorf("expected [dire, temporal], got %v", order)
@@ -381,9 +390,9 @@ func TestCascade_StageFailure_Abort(t *testing.T) {
 		OnStageFailure(Abort()).
 		Build()
 
-	_, trace := cascade.Execute(context.Background(), analysisInput{})
+	_, trace, err := cascade.Execute(context.Background(), analysisInput{})
 
-	if trace.Error == nil {
+	if err == nil {
 		t.Error("expected error on abort")
 	}
 	if len(trace.StagesExecuted) != 1 {
@@ -419,7 +428,7 @@ func TestCascade_StageFailure_SkipToFinal(t *testing.T) {
 		MergeStrategy(mergeResults).
 		Build()
 
-	_, trace := cascade.Execute(context.Background(), analysisInput{})
+	_, trace, _ := cascade.Execute(context.Background(), analysisInput{})
 
 	if !fusionRan {
 		t.Error("fusion should run on skip-to-final")
@@ -449,7 +458,7 @@ func TestCascade_ContinueWithPartial(t *testing.T) {
 		MergeStrategy(mergeResults).
 		Build()
 
-	result, trace := cascade.Execute(context.Background(), analysisInput{})
+	result, trace, err := cascade.Execute(context.Background(), analysisInput{})
 
 	if !goodRan {
 		t.Error("good provider should run")
@@ -457,8 +466,8 @@ func TestCascade_ContinueWithPartial(t *testing.T) {
 	if result.Confidence != 0.7 {
 		t.Errorf("expected confidence 0.7, got %f", result.Confidence)
 	}
-	if trace.Error != nil {
-		t.Errorf("expected no error with ContinueWithPartial, got %v", trace.Error)
+	if err != nil {
+		t.Errorf("expected no error with ContinueWithPartial, got %v", err)
 	}
 	// Check both nodes are in traces.
 	if len(trace.NodeResults) != 2 {
@@ -495,7 +504,7 @@ func TestCascade_ProviderMeta_CostTracking(t *testing.T) {
 		MergeStrategy(mergeResults).
 		Build()
 
-	_, trace := cascade.Execute(context.Background(), analysisInput{})
+	_, trace, _ := cascade.Execute(context.Background(), analysisInput{})
 
 	if trace.TotalCost != 0.01 {
 		t.Errorf("expected total cost 0.01, got %f", trace.TotalCost)
@@ -566,13 +575,13 @@ func TestCascade_Timeout(t *testing.T) {
 		Build()
 
 	start := time.Now()
-	_, trace := cascade.Execute(context.Background(), analysisInput{})
+	_, _, err := cascade.Execute(context.Background(), analysisInput{})
 	dur := time.Since(start)
 
 	if dur > 500*time.Millisecond {
 		t.Errorf("expected timeout within ~50ms, took %v", dur)
 	}
-	if trace.Error == nil {
+	if err == nil {
 		t.Error("expected error from timeout")
 	}
 }
@@ -587,10 +596,9 @@ func TestCascade_EmptyStages(t *testing.T) {
 		}).
 		Build()
 
-	_, trace := cascade.Execute(context.Background(), analysisInput{})
-
-	if trace.Error != nil {
-		t.Errorf("empty cascade should not error, got %v", trace.Error)
+	_, trace, err := cascade.Execute(context.Background(), analysisInput{})
+	if err != nil {
+		t.Errorf("empty cascade should not error, got %v", err)
 	}
 	if len(trace.StagesExecuted) != 2 {
 		t.Errorf("expected 2 stages executed, got %d", len(trace.StagesExecuted))
@@ -618,7 +626,10 @@ func TestCascade_ContextCancellation(t *testing.T) {
 		}).
 		Build()
 
-	_, trace := cascade.Execute(ctx, analysisInput{})
+	_, trace, err := cascade.Execute(ctx, analysisInput{})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("expected context.Canceled, got %v", err)
+	}
 
 	if len(trace.StagesSkipped) != 1 {
 		t.Errorf("expected 1 skipped stage, got %d", len(trace.StagesSkipped))
@@ -655,7 +666,7 @@ func TestCascade_TraceCompleteness(t *testing.T) {
 		MergeStrategy(mergeResults).
 		Build()
 
-	_, trace := cascade.Execute(context.Background(), analysisInput{})
+	_, trace, _ := cascade.Execute(context.Background(), analysisInput{})
 
 	// Check stages.
 	if len(trace.StagesExecuted) != 2 {
@@ -781,13 +792,13 @@ func TestCascade_ContinueOnFailurePolicy(t *testing.T) {
 		MergeStrategy(mergeResults).
 		Build()
 
-	_, trace := cascade.Execute(context.Background(), analysisInput{})
+	_, _, err := cascade.Execute(context.Background(), analysisInput{})
 
 	if !tier2Ran {
 		t.Error("tier2 should run with ContinueOnFailure policy")
 	}
-	if trace.Error != nil {
-		t.Errorf("expected no final error, got %v", trace.Error)
+	if err != nil {
+		t.Errorf("expected no final error, got %v", err)
 	}
 }
 
@@ -816,7 +827,7 @@ func TestCascade_SequentialContextCancel(t *testing.T) {
 		MergeStrategy(mergeResults).
 		Build()
 
-	_, trace := cascade.Execute(ctx, analysisInput{})
+	_, trace, _ := cascade.Execute(ctx, analysisInput{})
 
 	if nodeCount != 1 {
 		t.Errorf("expected only 1 node to execute, got %d", nodeCount)
@@ -848,11 +859,11 @@ func TestCascade_SequentialAllFailWithPartial(t *testing.T) {
 		OnStageFailure(ContinueOnFailure()).
 		Build()
 
-	_, trace := cascade.Execute(context.Background(), analysisInput{})
+	_, trace, err := cascade.Execute(context.Background(), analysisInput{})
 
-	// With ContinueWithPartial, stage should not propagate error.
-	if trace.Error != nil {
-		t.Errorf("expected no error with ContinueWithPartial, got %v", trace.Error)
+	// Partial continuation needs a successful node; with none the stage failed.
+	if err == nil || trace.StageErrors["failing"] == nil {
+		t.Errorf("expected the all-failed stage to be reported, got %v", err)
 	}
 }
 
@@ -873,13 +884,13 @@ func TestCascade_InternalEdges_CycleReturnsError(t *testing.T) {
 		MergeStrategy(mergeResults).
 		Build()
 
-	_, trace := cascade.Execute(context.Background(), analysisInput{})
+	_, _, err := cascade.Execute(context.Background(), analysisInput{})
 
-	if trace.Error == nil {
+	if err == nil {
 		t.Fatal("expected error for cyclic stage edges, got nil")
 	}
-	if !strings.Contains(trace.Error.Error(), "cycle detected") {
-		t.Errorf("expected cycle error, got %v", trace.Error)
+	if !strings.Contains(err.Error(), "cycle detected") {
+		t.Errorf("expected cycle error, got %v", err)
 	}
 }
 
@@ -898,13 +909,13 @@ func TestCascade_InternalEdges_UnknownNodeReturnsError(t *testing.T) {
 		MergeStrategy(mergeResults).
 		Build()
 
-	_, trace := cascade.Execute(context.Background(), analysisInput{})
+	_, _, err := cascade.Execute(context.Background(), analysisInput{})
 
-	if trace.Error == nil {
+	if err == nil {
 		t.Fatal("expected error for edge to unknown node, got nil")
 	}
-	if !strings.Contains(trace.Error.Error(), "unknown node") {
-		t.Errorf("expected unknown-node error, got %v", trace.Error)
+	if !strings.Contains(err.Error(), "unknown node") {
+		t.Errorf("expected unknown-node error, got %v", err)
 	}
 }
 
@@ -941,10 +952,9 @@ func TestCascade_OrderStrategy_DropDuplicateIsResilient(t *testing.T) {
 		MergeStrategy(mergeResults).
 		Build()
 
-	_, trace := cascade.Execute(context.Background(), analysisInput{})
-
-	if trace.Error != nil {
-		t.Fatalf("expected no error, got %v", trace.Error)
+	_, _, err := cascade.Execute(context.Background(), analysisInput{})
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
 	}
 	if len(order) != 3 {
 		t.Fatalf("expected all 3 nodes executed exactly once, got %v", order)

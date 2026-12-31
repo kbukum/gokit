@@ -219,7 +219,10 @@ c := cascade.NewCascade[Input, Result]().
     OnStageFailure(cascade.SkipToFinal()).
     Build()
 
-result, trace := c.Execute(ctx, input)
+result, trace, err := c.Execute(ctx, input)
+if err != nil {
+    return err // result still holds what successful stages produced
+}
 fmt.Println(trace.StagesExecuted) // ["quick-check"]
 fmt.Println(trace.EarlyExit)     // true — confident at stage 1
 ```
@@ -230,8 +233,9 @@ fmt.Println(trace.EarlyExit)     // true — confident at stage 1
 - **Advance conditions** — `AdvanceWhen` decides whether to continue to next stage
 - **Internal edges** — dependency ordering within a stage (`b.Edge("a", "b")`)
 - **Per-stage timeout** — independent timeout for each stage
-- **Node failure policies** — `ContinueWithPartial()` or abort on node failure
+- **Node failure policies** — any node failure fails the stage and stops its dependents, unless `ContinueWithPartial()` keeps the successful results (a stage with none still fails)
 - **Stage failure policies** — `Abort()`, `SkipToFinal()`, or `ContinueOnFailure()`
+- **Errors** — only successful stages change the result. `Execute` errors when the cascade aborts, the final stage fails, the context ends first, or nothing succeeded; tolerated failures are in `CascadeTrace.StageErrors`
 - **Ordering strategies** — `OrderByCost()`, `OrderByLatency()`, `WeightedScore(weights)` using `provider.Meta`
 - **Execution trace** — `CascadeTrace` with per-node timing, cost aggregation, stages executed/skipped
 
