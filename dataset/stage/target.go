@@ -27,6 +27,12 @@ type Target[T any] interface {
 	Publish(ctx context.Context, items *stream.Pipeline[T]) (PublishResult, error)
 }
 
+// Resettable is an optional [Target] capability for targets that accumulate across runs.
+// Reset discards everything published before a run that collects every source again.
+type Resettable interface {
+	Reset(ctx context.Context) error
+}
+
 // SliceTarget collects published values into a slice, for composition and tests.
 type SliceTarget[T any] struct {
 	name    string

@@ -8,8 +8,8 @@ import (
 )
 
 // worker pulls sources from workCh, streams each to completion,
-// and publishes a [sourceEvent] on eventCh. It owns its cancellation:
-// it stops when ctx is canceled, so the pool joins cleanly on every exit path.
+// and publishes a [sourceEvent] on eventCh. It stops when ctx is canceled, so the pool joins cleanly on every exit path.
+// Every collected event is delivered: the main loop drains eventCh until the workers exit.
 func (c *Collector[T]) worker(ctx context.Context, workCh <-chan workItem[T], eventCh chan<- sourceEvent[T]) {
 	for {
 		select {
@@ -17,11 +17,7 @@ func (c *Collector[T]) worker(ctx context.Context, workCh <-chan workItem[T], ev
 			if !ok {
 				return
 			}
-			select {
-			case eventCh <- c.collectSource(ctx, item):
-			case <-ctx.Done():
-				return
-			}
+			eventCh <- c.collectSource(ctx, item)
 		case <-ctx.Done():
 			return
 		}
