@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -16,17 +17,20 @@ import (
 	"github.com/kbukum/gokit/messaging"
 )
 
-// Component wraps injected Producer and Consumer(s) and implements component.Component.
+// ManagedConsumer is a consumer the component starts, stops and reports. *messaging.ManagedConsumer implements it.
+type ManagedConsumer interface {
+	component.Component
+	Topic() string
+}
+
+// Component runs an injected Producer and managed consumers and implements component.Component.
 type Component struct {
-	cfg        Config
-	log        *logging.Logger
-	producer   messaging.ProducerCloser
-	consumers  []messaging.ConsumerRunner
-	consumeCtx context.Context
-	cancelFn   context.CancelFunc
-	wg         sync.WaitGroup
-	mu         sync.Mutex
-	running    bool
+	cfg       Config
+	log       *logging.Logger
+	producer  messaging.ProducerCloser
+	consumers []ManagedConsumer
+	mu        sync.Mutex
+	running   bool
 }
 
 // ensure Component satisfies component.Component
@@ -47,16 +51,16 @@ func (c *Component) SetProducer(p messaging.ProducerCloser) {
 	c.producer = p
 }
 
-// AddConsumer injects a consumer into the component. If the component is already running,
-// the consumer is started immediately.
-func (c *Component) AddConsumer(cr messaging.ConsumerRunner) {
+// AddConsumer injects a consumer into the component, which owns it from then on. If the component is already running, the consumer is started immediately.
+func (c *Component) AddConsumer(ctx context.Context, mc ManagedConsumer) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.consumers = append(c.consumers, cr)
+	c.consumers = append(c.consumers, mc)
 
 	if c.running {
-		c.startConsumer(cr)
+		return mc.Start(ctx)
 	}
+	return nil
 }
 
 // Producer returns the underlying ProducerCloser, or nil if not set.
@@ -69,82 +73,54 @@ func (c *Component) Producer() messaging.ProducerCloser {
 // Name returns the component name.
 func (c *Component) Name() string { return "kafka" }
 
-// Start begins consuming in background goroutines for all injected consumers.
+// Start starts all injected consumers. If one fails to start, the component stops and returns the error.
 func (c *Component) Start(ctx context.Context) error {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-
 	if c.running {
+		c.mu.Unlock()
 		return nil
 	}
-
-	// Detach consumer context from the caller's context so consumers survive beyond the Start() call.
-	// They stop only when cancelFn is called in Stop().
-	consumeCtx, cancel := context.WithCancel(context.Background())
-	c.cancelFn = cancel
-	c.consumeCtx = consumeCtx
-
-	for _, cr := range c.consumers {
-		c.startConsumer(cr) //nolint:contextcheck // consumer goroutines run on the detached consumeCtx, not the Start ctx
-	}
-
 	c.running = true
+	var startErr error
+	for _, mc := range c.consumers {
+		if err := mc.Start(ctx); err != nil {
+			startErr = fmt.Errorf("kafka: start consumer %s: %w", mc.Topic(), err)
+			break
+		}
+	}
+	c.mu.Unlock()
+
+	if startErr != nil {
+		return errors.Join(startErr, c.Stop(context.WithoutCancel(ctx)))
+	}
 	c.log.DebugCtx(ctx, "Kafka component started")
 	return nil
 }
 
-// startConsumer launches a single consumer goroutine. Must be called with mu held.
-func (c *Component) startConsumer(cr messaging.ConsumerRunner) {
-	c.wg.Add(1)
-	go func() {
-		defer c.wg.Done()
-		if err := cr.Consume(c.consumeCtx); err != nil && !errors.Is(err, context.Canceled) {
-			c.log.Error("Consumer stopped with error", map[string]any{
-				"topic": cr.Topic(),
-				"error": err.Error(),
-			})
-		}
-	}()
-}
-
-// Stop gracefully shuts down consumers and the producer.
-// Context cancel stops all consume loops in parallel.
-// Consumer close (offset commit, TCP teardown) also runs in parallel to minimize shutdown time.
-func (c *Component) Stop(_ context.Context) error {
+// Stop stops the consumers in parallel, each within ctx, then closes the producer. Consumers and handlers may call the component while it stops.
+func (c *Component) Stop(ctx context.Context) error {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	if !c.running {
-		return nil
-	}
-
-	c.log.Debug("Kafka component stopping") //nolint:contextcheck // Stop is invoked from lifecycle without a request context
-
-	// Cancel shared context — all consumer goroutines exit their Consume loops in parallel
-	if c.cancelFn != nil {
-		c.cancelFn()
-	}
-	c.wg.Wait()
-
-	// Close all consumers in parallel (offset commit + connection teardown)
-	var closeWg sync.WaitGroup
-	for _, cr := range c.consumers {
-		closeWg.Add(1)
-		go func() {
-			defer closeWg.Done()
-			_ = cr.Close()
-		}()
-	}
-	closeWg.Wait()
-	c.consumers = nil
-
-	if c.producer != nil {
-		_ = c.producer.Close()
+	consumers, producer, running := c.consumers, c.producer, c.running
+	c.consumers, c.running = nil, false
+	if running {
 		c.producer = nil
 	}
+	c.mu.Unlock()
 
-	c.running = false
-	return nil
+	if running {
+		c.log.DebugCtx(ctx, "Kafka component stopping")
+	}
+	errs := make([]error, len(consumers)+1)
+	var wg sync.WaitGroup
+	for i, mc := range consumers {
+		wg.Go(func() { errs[i] = mc.Stop(ctx) })
+	}
+	wg.Wait()
+
+	if running && producer != nil {
+		errs[len(consumers)] = producer.Close()
+	}
+	return errors.Join(errs...)
 }
 
 // BrokerHealth represents individual broker health status.
@@ -155,12 +131,13 @@ type BrokerHealth struct {
 	Latency time.Duration `json:"latency"`
 }
 
-// Health checks broker connectivity by dialing all configured brokers.
-// Returns degraded status when some (but not all) brokers are unreachable.
+// Health checks broker connectivity by dialing all configured brokers, and reports unhealthy consumers.
+// Returns degraded status when some (but not all) brokers are unreachable or a consumer is not healthy.
 func (c *Component) Health(ctx context.Context) component.Health {
 	c.mu.Lock()
 	running := c.running
 	cfg := c.cfg
+	consumers := slices.Clone(c.consumers)
 	c.mu.Unlock()
 
 	if !running {
@@ -171,6 +148,21 @@ func (c *Component) Health(ctx context.Context) component.Health {
 		}
 	}
 
+	health := c.brokerHealth(ctx, &cfg)
+	for _, mc := range consumers {
+		h := mc.Health(ctx)
+		if h.Status == component.StatusHealthy {
+			continue
+		}
+		if health.Status == component.StatusHealthy || h.Status == component.StatusUnhealthy {
+			health.Status = h.Status
+		}
+		health.Message = strings.TrimPrefix(health.Message+"; "+fmt.Sprintf("%s: %s", h.Name, h.Message), "; ")
+	}
+	return health
+}
+
+func (c *Component) brokerHealth(ctx context.Context, cfg *Config) component.Health {
 	if len(cfg.Brokers) == 0 {
 		return component.Health{
 			Name:    c.Name(),
@@ -179,7 +171,7 @@ func (c *Component) Health(ctx context.Context) component.Health {
 		}
 	}
 
-	dialer, err := CreateDialer(&cfg)
+	dialer, err := CreateDialer(cfg)
 	if err != nil {
 		return component.Health{
 			Name:    c.Name(),

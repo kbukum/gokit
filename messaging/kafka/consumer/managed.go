@@ -26,13 +26,20 @@ type ManagedConsumerConfig struct {
 	Observer messaging.ConsumerObserver
 }
 
-// NewManagedConsumer creates a managed consumer with lifecycle support.
+// NewManagedConsumer creates a managed consumer with lifecycle support. Consumption restarts after it ends with an error, such as a failed commit.
 func NewManagedConsumer(cfg ManagedConsumerConfig) (*ManagedConsumer, error) {
 	consumer, err := NewConsumer(cfg.Common, cfg.Config, cfg.Topic, cfg.Log)
 	if err != nil {
 		return nil, err
 	}
+	mc, err := newManagedConsumer(consumer, cfg)
+	if err != nil {
+		return nil, errors.Join(err, consumer.Close())
+	}
+	return mc, nil
+}
 
+func newManagedConsumer(consumer messaging.Consumer, cfg ManagedConsumerConfig) (*ManagedConsumer, error) {
 	observer := cfg.Observer
 	if observer == nil {
 		observer = messaging.LoggingObserver(cfg.Log)
@@ -41,9 +48,10 @@ func NewManagedConsumer(cfg ManagedConsumerConfig) (*ManagedConsumer, error) {
 		Consumer: consumer,
 		Handler:  cfg.Handler,
 		Observer: observer,
+		Restart:  func(error) bool { return true },
 	})
 	if err != nil {
-		return nil, errors.Join(err, consumer.Close())
+		return nil, err
 	}
 
 	return &ManagedConsumer{

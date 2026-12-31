@@ -2,11 +2,15 @@ package kafka
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/kbukum/gokit/component"
 	"github.com/kbukum/gokit/logging"
+	"github.com/kbukum/gokit/messaging"
 )
 
 // mockProducer implements messaging.ProducerCloser for testing
@@ -19,15 +23,26 @@ func (m *mockProducer) Close() error {
 	return nil
 }
 
-// mockConsumer implements messaging.ConsumerRunner for testing
+// mockConsumer implements messaging.Consumer for testing
 type mockConsumer struct {
 	topic      string
-	consumed   atomic.Bool
+	consume    func(context.Context) error
+	started    chan struct{}
 	closeCalls atomic.Int32
 }
 
-func (m *mockConsumer) Consume(ctx context.Context) error {
-	m.consumed.Store(true)
+func newMockConsumer(topic string) *mockConsumer {
+	return &mockConsumer{topic: topic, started: make(chan struct{}, 1)}
+}
+
+func (m *mockConsumer) Consume(ctx context.Context, _ messaging.MessageHandler) error {
+	select {
+	case m.started <- struct{}{}:
+	default:
+	}
+	if m.consume != nil {
+		return m.consume(ctx)
+	}
 	<-ctx.Done()
 	return ctx.Err()
 }
@@ -38,6 +53,34 @@ func (m *mockConsumer) Close() error {
 }
 
 func (m *mockConsumer) Topic() string { return m.topic }
+
+func managed(t *testing.T, consumer messaging.Consumer) *messaging.ManagedConsumer {
+	t.Helper()
+	mc, err := messaging.NewManagedConsumer(messaging.ManagedConsumerConfig{
+		Consumer: consumer,
+		Handler:  func(context.Context, messaging.Message) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return mc
+}
+
+func addConsumer(t *testing.T, comp *Component, consumer messaging.Consumer) {
+	t.Helper()
+	if err := comp.AddConsumer(context.Background(), managed(t, consumer)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func awaitStart(t *testing.T, m *mockConsumer) {
+	t.Helper()
+	select {
+	case <-m.started:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("consumer %s did not start", m.topic)
+	}
+}
 
 func TestComponent_NewComponent(t *testing.T) {
 	log := logging.MustNew(&logging.Config{Level: "error"}, "test")
@@ -69,8 +112,7 @@ func TestComponent_SetProducer(t *testing.T) {
 func TestComponent_AddConsumer(t *testing.T) {
 	log := logging.MustNew(&logging.Config{Level: "error"}, "test")
 	comp := NewComponent(Config{}, log)
-	mc := &mockConsumer{topic: "events"}
-	comp.AddConsumer(mc)
+	addConsumer(t, comp, newMockConsumer("events"))
 
 	// verify Describe includes the topic
 	desc := comp.Describe()
@@ -85,8 +127,8 @@ func TestComponent_Describe(t *testing.T) {
 	comp := NewComponent(cfg, log)
 	mp := &mockProducer{}
 	comp.SetProducer(mp)
-	comp.AddConsumer(&mockConsumer{topic: "t1"})
-	comp.AddConsumer(&mockConsumer{topic: "t2"})
+	addConsumer(t, comp, newMockConsumer("t1"))
+	addConsumer(t, comp, newMockConsumer("t2"))
 
 	desc := comp.Describe()
 	if desc.Type != "kafka" {
@@ -100,8 +142,8 @@ func TestComponent_Describe(t *testing.T) {
 func TestComponent_StartStop(t *testing.T) {
 	log := logging.MustNew(&logging.Config{Level: "error"}, "test")
 	comp := NewComponent(Config{}, log)
-	mc := &mockConsumer{topic: "test"}
-	comp.AddConsumer(mc)
+	mc := newMockConsumer("test")
+	addConsumer(t, comp, mc)
 	mp := &mockProducer{}
 	comp.SetProducer(mp)
 
@@ -114,13 +156,10 @@ func TestComponent_StartStop(t *testing.T) {
 	if err := comp.Start(ctx); err != nil {
 		t.Fatalf("double Start() error: %v", err)
 	}
+	awaitStart(t, mc)
 
 	if err := comp.Stop(ctx); err != nil {
 		t.Fatalf("Stop() error: %v", err)
-	}
-
-	if !mc.consumed.Load() {
-		t.Error("consumer should have been consumed")
 	}
 	if mc.closeCalls.Load() != 1 {
 		t.Errorf("consumer Close() called %d times, want 1", mc.closeCalls.Load())
@@ -130,11 +169,92 @@ func TestComponent_StartStop(t *testing.T) {
 	}
 }
 
+func TestComponent_StopAllowsConsumersToCallBack(t *testing.T) {
+	log := logging.MustNew(&logging.Config{Level: "error"}, "test")
+	comp := NewComponent(Config{}, log)
+	comp.SetProducer(&mockProducer{})
+	mc := newMockConsumer("events")
+	mc.consume = func(ctx context.Context) error {
+		<-ctx.Done()
+		comp.Producer()
+		comp.Describe()
+		return ctx.Err()
+	}
+	addConsumer(t, comp, mc)
+	if err := comp.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	awaitStart(t, mc)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := comp.Stop(ctx); err != nil {
+		t.Fatalf("Stop() = %v, want no deadlock", err)
+	}
+}
+
+func TestComponent_StopIsBoundedByContext(t *testing.T) {
+	log := logging.MustNew(&logging.Config{Level: "error"}, "test")
+	comp := NewComponent(Config{}, log)
+	mp := &mockProducer{}
+	comp.SetProducer(mp)
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	mc := newMockConsumer("stuck")
+	mc.consume = func(context.Context) error {
+		<-release
+		return nil
+	}
+	addConsumer(t, comp, mc)
+	if err := comp.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	awaitStart(t, mc)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := comp.Stop(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Stop() = %v, want the context error", err)
+	}
+	if !mp.closed.Load() {
+		t.Error("producer should be closed even when a consumer does not stop")
+	}
+}
+
+func TestComponent_HealthReportsEndedConsumers(t *testing.T) {
+	log := logging.MustNew(&logging.Config{Level: "error"}, "test")
+	comp := NewComponent(Config{Brokers: []string{"127.0.0.1:1"}}, log)
+	mc := newMockConsumer("orders")
+	mc.consume = func(context.Context) error { return errors.New("broker gone") }
+	consumer := managed(t, mc)
+	if err := comp.AddConsumer(context.Background(), consumer); err != nil {
+		t.Fatal(err)
+	}
+	if err := comp.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = comp.Stop(context.Background()) })
+	awaitStart(t, mc)
+	for consumer.IsRunning() {
+		time.Sleep(time.Millisecond)
+	}
+
+	h := comp.Health(context.Background())
+	if h.Status != component.StatusUnhealthy || !strings.Contains(h.Message, "consumer:orders") {
+		t.Fatalf("Health() = %+v, want the ended consumer reported", h)
+	}
+}
+
 func TestComponent_StopNotRunning(t *testing.T) {
 	log := logging.MustNew(&logging.Config{Level: "error"}, "test")
 	comp := NewComponent(Config{}, log)
+	mc := newMockConsumer("idle")
+	addConsumer(t, comp, mc)
 	if err := comp.Stop(context.Background()); err != nil {
 		t.Fatalf("Stop() on not-running component should not error: %v", err)
+	}
+	if mc.closeCalls.Load() != 1 {
+		t.Errorf("consumer Close() called %d times, want 1", mc.closeCalls.Load())
 	}
 }
 
@@ -147,15 +267,12 @@ func TestComponent_AddConsumer_WhileRunning(t *testing.T) {
 		t.Fatalf("Start() error: %v", err)
 	}
 
-	mc := &mockConsumer{topic: "late-join"}
-	comp.AddConsumer(mc)
+	mc := newMockConsumer("late-join")
+	addConsumer(t, comp, mc)
+	awaitStart(t, mc)
 
-	// Stop should wait for the late consumer too
 	if err := comp.Stop(ctx); err != nil {
 		t.Fatalf("Stop() error: %v", err)
-	}
-	if !mc.consumed.Load() {
-		t.Error("late-joined consumer should have been consumed")
 	}
 }
 

@@ -121,6 +121,9 @@ defer producer.Close()
 _ = producer.Publish(ctx, "events", event)
 ```
 
+- **Consuming** commits each message after its handler succeeds and handles a failed one again with a growing delay, so no offset is committed past it; the consumer is degraded meanwhile. `messaging.ErrTerminal` commits and skips the message; wrap the handler with retry and dead-letter middleware to keep it. With automatic commits a failed message is logged and skipped.
+- **Lifecycle**: `kafkaconsumer.NewManagedConsumer` runs a consumer and restarts it after failures. `kafka.Component` starts and stops managed consumers with a producer in a component registry and reports broker and consumer health.
+
 ### `nats/` — NATS Implementation
 
 Opt-in NATS adapter using `github.com/nats-io/nats.go`, with typed connection, auth, timeout, reconnect, and subject settings.
