@@ -7,7 +7,6 @@ import (
 
 	"github.com/kbukum/gokit/ai"
 	"github.com/kbukum/gokit/ai/chat"
-	"github.com/kbukum/gokit/resilience"
 	"github.com/kbukum/gokit/tool"
 )
 
@@ -20,20 +19,12 @@ func (a *Agent) executeTool(ctx context.Context, tc ai.ToolUseBlock, emit emitFu
 		return nil, hookErr
 	}
 	_ = emit(ToolExecuting{ToolUseID: tc.ID, Name: tc.Name, Input: input})
-	callable, ok := a.config.Tools.Get(tc.Name)
-	if !ok {
-		return nil, fmt.Errorf("tool %q not found", tc.Name)
-	}
-	result, err := resilience.Execute(ctx, a.toolPolicy(tc.Name), func(callCtx context.Context) (*tool.Result, error) {
-		toolCtx := tool.NewContext(callCtx)
-		toolCtx.ToolUseID = tc.ID
-		if a.config.ToolTimeout > 0 {
-			var cancel context.CancelFunc
-			toolCtx, cancel = toolCtx.WithTimeout(a.config.ToolTimeout)
-			defer cancel()
-		}
-		return callable.Call(toolCtx, input)
-	})
+	toolCtx := tool.NewContext(ctx)
+	toolCtx.ToolUseID = tc.ID
+	result, err := a.config.Tools.Call(toolCtx, tc.Name, input,
+		tool.WithFallbackPolicy(a.config.Policy),
+		tool.WithAttemptTimeout(a.config.ToolTimeout),
+	)
 	if err == nil && result != nil && a.config.ToolFormatter != nil {
 		if formatted, fmtErr := a.config.ToolFormatter.Format(tc.Name, result); fmtErr == nil {
 			result.Content = formatted
@@ -42,15 +33,6 @@ func (a *Agent) executeTool(ctx context.Context, tc ai.ToolUseBlock, emit emitFu
 	_ = a.emitHookErr(ctx, ToolResultEvent{ToolUseID: tc.ID, Name: tc.Name, Input: input, Result: result, Err: err})
 	_ = emit(ToolComplete{ToolUseID: tc.ID, Name: tc.Name, Result: result, Err: err})
 	return result, err
-}
-
-func (a *Agent) toolPolicy(name string) *resilience.Policy {
-	if a.config.Tools != nil {
-		if p := a.config.Tools.PolicyFor(name); p != nil {
-			return p
-		}
-	}
-	return a.config.Policy
 }
 
 func (a *Agent) executeTools(ctx context.Context, calls []ai.ToolUseBlock, emit emitFunc) []chat.ToolResultMessage {

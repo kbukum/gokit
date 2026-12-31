@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
+	"github.com/kbukum/gokit/resilience"
 	"github.com/kbukum/gokit/tool"
 )
 
@@ -101,6 +103,33 @@ type approveAll struct{ approved bool }
 func (a *approveAll) Approve(context.Context, tool.ToolCall) (bool, error) {
 	a.approved = true
 	return true, nil
+}
+
+func TestRegistry_Call_AppliesToolPolicyAfterGates(t *testing.T) {
+	attempts := 0
+	tl := tool.FromFuncInputOnly("wipe", "Wipe", func(_ context.Context, in gatedInput) (string, error) {
+		attempts++
+		if attempts == 1 {
+			return "", errors.New("transient")
+		}
+		return in.Query, nil
+	})
+	tl.Def.Envelope.Safety = tool.SafetyDestructive
+	approver := &countingApprover{}
+	reg := tool.NewRegistry()
+	if err := reg.Register(tl.AsCallable()); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	reg.WithHumanApproval(approver).WithToolPolicy("wipe", resilience.NewPolicy().WithRetry(resilience.RetryConfig{
+		MaxAttempts: 2, InitialBackoff: time.Millisecond, MaxBackoff: time.Millisecond,
+	}))
+
+	if _, err := reg.Call(tool.NewContext(context.Background()), "wipe", json.RawMessage(`{"query":"x"}`)); err != nil {
+		t.Fatalf("Call: %v", err)
+	}
+	if attempts != 2 || approver.calls != 1 {
+		t.Fatalf("attempts=%d approvals=%d, want 2 and 1", attempts, approver.calls)
+	}
 }
 
 type countingApprover struct{ calls int }

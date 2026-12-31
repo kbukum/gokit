@@ -84,6 +84,10 @@ func main() {
 }
 ```
 
+## Tools
+
+Tool calls run through `tool.Registry.Call`: input is validated against the tool schema, then the registry authorizer, sensitivity predicates and destructive-tool approval apply before the handler runs. The defaults deny sensitive and destructive calls until the application wires an evaluator or approver. `Config.Policy` (or the tool's own policy) and `Config.ToolTimeout` cover only the invocation.
+
 ## Streaming
 
 `Run` returns the final `Result`. `Stream` drives the same bounded loop and emits the turn lifecycle as a channel of `AgentEvent` values — `TurnStart`, `LLMDelta` (each provider token/tool-use delta), `ToolExecuting`/`ToolComplete`, `Compacted`, `TurnComplete`, and a terminal `RunComplete` carrying the final `Result`. The channel is bounded by `Config.StreamBuffer`; a canceled context or a stalled consumer stops the loop and closes the channel.

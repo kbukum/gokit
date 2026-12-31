@@ -5,18 +5,42 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/kbukum/gokit/ai/semconv"
 	"github.com/kbukum/gokit/observability"
+	"github.com/kbukum/gokit/resilience"
 	"github.com/kbukum/gokit/schema"
 )
 
-// Call invokes a tool by name with raw JSON input.
+// CallOption tunes how Registry.Call invokes a tool after its gates pass.
+type CallOption func(*callConfig)
+
+type callConfig struct {
+	fallback       *resilience.Policy
+	attemptTimeout time.Duration
+}
+
+// WithFallbackPolicy applies p to the invocation of tools that have no policy set with WithToolPolicy.
+func WithFallbackPolicy(p *resilience.Policy) CallOption {
+	return func(c *callConfig) { c.fallback = p }
+}
+
+// WithAttemptTimeout bounds each invocation attempt. Time spent in the gates, including human approval, does not count.
+func WithAttemptTimeout(d time.Duration) CallOption {
+	return func(c *callConfig) { c.attemptTimeout = d }
+}
+
+// Call invokes a tool by name with raw JSON input. It is the only dispatch path that enforces the tool's envelope; do not call Callable.Call directly.
 //
 // Dispatch order:
 // schema validation → authz → sensitivity / destructive gate → (if RequireApproval) human approval → invoke (D10).
-// Invalid input fails closed with ErrInvalidToolInput before any side effect; any deny short-circuits with ErrToolDenied wrapped with the reason. Per-tool resilience policy is applied by callers via PolicyFor.
-func (r *Registry) Call(ctx *Context, name string, input json.RawMessage) (*Result, error) {
+// Invalid input fails closed with ErrInvalidToolInput before any side effect; any deny short-circuits with ErrToolDenied wrapped with the reason. The gates run once; the tool's resilience policy (or the WithFallbackPolicy one) wraps only the invocation, so denials are never retried.
+func (r *Registry) Call(ctx *Context, name string, input json.RawMessage, opts ...CallOption) (*Result, error) {
+	var cfg callConfig
+	for _, opt := range opts {
+		opt(&cfg)
+	}
 	spanCtx, span := observability.StartNamedSpan(ctx.Context, "github.com/kbukum/gokit/tool", "tool.call",
 		observability.WithSpanKind(observability.SpanKindInternal),
 		observability.WithSpanAttributes(
@@ -104,13 +128,30 @@ func (r *Registry) Call(ctx *Context, name string, input json.RawMessage) (*Resu
 		}
 	}
 
-	res, err := t.Call(ctx, input)
+	res, err := r.invoke(ctx, t, name, input, cfg)
 	if err != nil {
 		span.RecordError(err)
 	} else {
 		r.lifecycle.Touch()
 	}
 	return res, err
+}
+
+func (r *Registry) invoke(ctx *Context, t Callable, name string, input json.RawMessage, cfg callConfig) (*Result, error) {
+	policy := r.PolicyFor(name)
+	if policy == nil {
+		policy = cfg.fallback
+	}
+	return resilience.Execute(ctx.Context, policy, func(attemptCtx context.Context) (*Result, error) {
+		if cfg.attemptTimeout > 0 {
+			var cancel context.CancelFunc
+			attemptCtx, cancel = context.WithTimeout(attemptCtx, cfg.attemptTimeout)
+			defer cancel()
+		}
+		callCtx := ctx.clone()
+		callCtx.Context = attemptCtx
+		return t.Call(callCtx, input)
+	})
 }
 
 // requireApproval routes a call through the human approver, failing closed when no approver is configured or approval is rejected.

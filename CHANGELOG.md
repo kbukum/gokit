@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **tool**: `Registry.Call` applies the tool's `WithToolPolicy` policy to the invocation itself, after schema validation, authorization and approval; callers that wrapped `Call` with `PolicyFor` must stop. `Call` takes `WithFallbackPolicy` and `WithAttemptTimeout` options.
 - **ai**: `Model` is a descriptor with family, variant, digest, task, input and output modalities, and parameters. `Capabilities` fields are tri-state `Fact`s and `Known` values that record their `Source`; the zero value is unknown and never supported. `MaxInputTokens` and the `ReasoningTokens` flag are replaced by `ContextLength`, `Reasoning` and `Capabilities.InputBudget`, which `agent` uses for compaction.
 - **workload**: `ModelInfo.Model` describes each listed model. **workload/dmr** fills it, reads human-readable sizes, accepts an `EndpointPolicy`, and `Error` no longer carries a response body.
 - **messaging**: `NewManagedConsumer` validates its config and returns an error. It restarts only when `Restart` allows, bounds each message with `HandleTimeout`, reports outcomes to a `ConsumerObserver`, and keeps consuming after the Start context ends until Stop. Health is degraded while restarting or not receiving.
@@ -164,6 +165,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Security
 
+- **agent**: tool calls go through `tool.Registry.Call`, so schema validation, authorization, sensitivity predicates and destructive-tool approval now apply. They deny by default.
 - **ci**: workflows grant write permissions only to the jobs that need them and persist no checkout credentials, the release `set_version` input is validated instead of being spliced into a script, and the cosign installer pin now matches its release tag.
 - **toolchain**: Go 1.27.5 and `golang.org/x/net` v0.64.0 resolve GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 (`net/http`, `mime/multipart`, `httputil.ReverseProxy` and IDNA). Every module now requires Go 1.27.5.
 - **dependencies**: `golang.org/x/net` v0.62.0 resolves GO-2026-6860 and GO-2026-6866 (`html` parsing and rendering).
