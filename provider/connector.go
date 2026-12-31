@@ -3,6 +3,8 @@ package provider
 import (
 	"context"
 	"sync"
+
+	"github.com/kbukum/gokit/resilience"
 )
 
 // Connector provides thread-safe deferred initialization for any client type with optional resilience (circuit breaker, retry, rate limiting, bulkhead).
@@ -34,7 +36,7 @@ type Connector[T any] struct {
 	serviceName string
 	create      func() (T, error)
 	onClose     func() error
-	state       *ResilienceState
+	policy      *resilience.Policy
 
 	mu        sync.RWMutex
 	client    T
@@ -61,10 +63,10 @@ type ConnectorConfig[T any] struct {
 
 // NewConnector creates a Connector from config. Invalid resilience configuration returns an error.
 func NewConnector[T any](cfg ConnectorConfig[T]) (*Connector[T], error) {
-	var state *ResilienceState
+	var policy *resilience.Policy
 	if cfg.Resilience != nil {
 		var err error
-		if state, err = BuildResilience(*cfg.Resilience); err != nil {
+		if policy, err = BuildResilience(*cfg.Resilience); err != nil {
 			return nil, err
 		}
 	}
@@ -72,7 +74,7 @@ func NewConnector[T any](cfg ConnectorConfig[T]) (*Connector[T], error) {
 		serviceName: cfg.ServiceName,
 		create:      cfg.Create,
 		onClose:     cfg.OnClose,
-		state:       state,
+		policy:      policy,
 	}, nil
 }
 
@@ -150,7 +152,7 @@ func (c *Connector[T]) IsConnected() bool {
 // boundary, so creation failures also count toward circuit breaker thresholds.
 func Call[C, R any](ctx context.Context, c *Connector[C], fn func(C) (R, error)) (R, error) {
 	//nolint:contextcheck // GetClient is a lazy initializer with no request context to propagate
-	return ExecuteWithResilience(ctx, c.state, func() (R, error) {
+	return resilience.Execute(ctx, c.policy, func(context.Context) (R, error) {
 		client, err := c.GetClient()
 		if err != nil {
 			var zero R

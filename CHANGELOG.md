@@ -107,6 +107,8 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **provider**: `ResilienceState` and `ExecuteWithResilience` are removed; `BuildResilience` returns a `*resilience.Policy`. Cancellation errors are no longer wrapped as timeouts, and invalid configuration is rejected by `Policy.Validate`.
+- **resilience**: `DefaultRetryIf` no longer retries typed client errors (as `DefaultIsFailure` classifies them); `WaitN` above the burst returns an error.
 - **config**: only variables prefixed with the service name (`MY_SERVICE_...`, or `WithEnvPrefix`) override configuration, including `.env` values, and the implicit profile comes from `<PREFIX>_ENVIRONMENT`.
 - **agent**: `Run` returns history save failures, joined with any run error. Memory policies and `SlidingWindowStore` may keep more than their limit to keep tool exchanges whole.
 - **dag/cascade**: `Execute` returns `(result, trace, error)`; `CascadeTrace.Error` is replaced by `StageErrors`. Any node failure fails a stage without `ContinueWithPartial`, and a partial stage with no successful node fails.
@@ -200,6 +202,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Fixed
 
+- **resilience / provider**: rate limits below one per second no longer block every call, client errors are no longer retried, and concurrent `Stateful` calls no longer lose updates.
 - **config**: ambient variables such as `PATH` or `NAME` can no longer override configuration files.
 - **agent**: stopped runs and compaction no longer leave tool calls without results, and history save failures are no longer ignored.
 - **dag/cascade**: failed or empty stages no longer overwrite earlier results with zero values or report success.

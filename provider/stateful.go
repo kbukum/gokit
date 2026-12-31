@@ -14,7 +14,8 @@ import (
 // the consumer's inject function handles initialization.
 //
 // Stateful implements RequestResponse[I, O] so it composes with WithResilience
-// and other middleware.
+// and other middleware. Calls sharing a key run one at a time within one wrapper, so no update is lost; writers in other
+// processes need a store that guards against concurrent writes.
 type Stateful[I, O, C any] struct {
 	inner   RequestResponse[I, O]
 	store   ContextStore[C]
@@ -22,6 +23,7 @@ type Stateful[I, O, C any] struct {
 	inject  func(I, *C) I
 	extract func(I, O) *C
 	ttl     time.Duration
+	locks   keyLocks
 }
 
 // StatefulConfig holds configuration for creating a Stateful wrapper.
@@ -64,6 +66,11 @@ func (s *Stateful[I, O, C]) Execute(ctx context.Context, input I) (O, error) {
 
 	// Derive the state key
 	key := s.keyFunc(input)
+	unlock, err := s.locks.lock(ctx, key)
+	if err != nil {
+		return zero, err
+	}
+	defer unlock()
 
 	// Load existing state (nil on first call)
 	state, err := s.store.Load(ctx, key)

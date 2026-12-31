@@ -5,13 +5,14 @@ import (
 
 	goerrors "github.com/kbukum/gokit/errors"
 	"github.com/kbukum/gokit/provider"
+	"github.com/kbukum/gokit/resilience"
 )
 
 // Runner wraps subprocess execution with persistent resilience state. Use NewRunner to create one,
 // then call Run repeatedly. The circuit breaker state persists across calls —
 // repeated crashes trip the breaker.
 type Runner struct {
-	state *provider.ResilienceState
+	policy *resilience.Policy
 }
 
 // NewRunner creates a Runner with the given resilience config. Nil config fields are skipped.
@@ -20,20 +21,20 @@ func NewRunner(cfg provider.ResilienceConfig) (*Runner, error) {
 	if cfg.IsEmpty() {
 		return &Runner{}, nil
 	}
-	state, err := provider.BuildResilience(cfg)
+	policy, err := provider.BuildResilience(cfg)
 	if err != nil {
 		return nil, err
 	}
-	return &Runner{state: state}, nil
+	return &Runner{policy: policy}, nil
 }
 
 // Run executes a subprocess through the resilience chain.
 func (r *Runner) Run(ctx context.Context, cmd Command) (*Result, error) {
-	if r.state == nil {
+	if r.policy == nil {
 		return Run(ctx, cmd)
 	}
-	return provider.ExecuteWithResilience(ctx, r.state, func() (*Result, error) {
-		return Run(ctx, cmd)
+	return resilience.Execute(ctx, r.policy, func(callCtx context.Context) (*Result, error) {
+		return Run(callCtx, cmd)
 	})
 }
 
