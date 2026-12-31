@@ -18,6 +18,10 @@ import (
 // then the runtime escalates to SIGKILL after the grace period via WaitDelay. When
 // cmd.IO is IOInherited the child's stdout/stderr are wired to the parent terminal and
 // nothing is captured; otherwise stdout/stderr are captured into Result.
+//
+// With the default lifecycle, output held open by descendants longer than the grace period after
+// the process exits is an error wrapping [exec.ErrWaitDelay], and a failed or canceled run kills
+// whatever is left of the process group.
 func Run(ctx context.Context, cmd Command) (*Result, error) {
 	if cmd.Binary == "" {
 		return nil, goerrors.MissingField("binary")
@@ -61,6 +65,7 @@ func Run(ctx context.Context, cmd Command) (*Result, error) {
 	if err == nil {
 		err = c.Wait()
 	}
+	cleanupErr := killLeftovers(c, policy, err)
 	duration := time.Since(start)
 
 	result := &Result{
@@ -76,16 +81,28 @@ func Run(ctx context.Context, cmd Command) (*Result, error) {
 	}
 
 	if err != nil {
-		return result, classifyRunError(ctx, cmd, result, err)
+		return result, stderrors.Join(classifyRunError(ctx, cmd, result, c.ProcessState != nil, err), cleanupErr)
 	}
 
 	return result, nil
 }
 
+// killLeftovers kills what remains of the process group after a failed, canceled or overrun wait, so
+// descendants cannot outlive the call.
+func killLeftovers(c *exec.Cmd, policy LifecyclePolicy, waitErr error) error {
+	if waitErr == nil || !policy.targetsGroup() || !policy.KillAfterGrace {
+		return nil
+	}
+	if err := KillGroup(c); err != nil && !signalErrIsGone(err) {
+		return goerrors.Internal(fmt.Errorf("process: kill leftover process group: %w", err))
+	}
+	return nil
+}
+
 // classifyRunError maps a failed subprocess execution to a typed error and annotates the
 // result with timeout/cancellation state. Context cancellation is the expected way to kill
 // a process; a failure to start is classified via SpawnError.
-func classifyRunError(ctx context.Context, cmd Command, result *Result, err error) error {
+func classifyRunError(ctx context.Context, cmd Command, result *Result, started bool, err error) error {
 	switch {
 	case stderrors.Is(ctx.Err(), context.DeadlineExceeded):
 		result.TimedOut = true
@@ -95,8 +112,7 @@ func classifyRunError(ctx context.Context, cmd Command, result *Result, err erro
 		return goerrors.Canceled("process").WithCause(err)
 	}
 
-	var exitErr *exec.ExitError
-	if !stderrors.As(err, &exitErr) {
+	if !started {
 		return SpawnError(fmt.Sprintf("process: start %s", cmd.Binary), err)
 	}
 	return goerrors.Internal(

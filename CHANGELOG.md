@@ -107,6 +107,7 @@ Notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Breaking Changes
 
+- **process**: `Run` and `Stream` kill the leftover process group of a failed or canceled call, and fail with an error wrapping `exec.ErrWaitDelay` when descendants keep output open past the grace period (`Run` previously reported this as a start failure).
 - **messaging/kafka**: `Component.AddConsumer` takes a context and a managed consumer (`*messaging.ManagedConsumer` or `consumer.ManagedConsumer`) and returns an error; `consumer.AsRunner` is removed (use `messaging.AsRunner`). Handler failures are retried in place instead of ending `Consume`, `ErrTerminal` commits and skips, and a closed consumer returns `messaging.ErrClosed`.
 - **messaging/rabbitmq**: queues are always durable and messages persistent (`QueueDurable` is removed; RabbitMQ 4 refuses transient queues). Publishing needs a routable queue; with an exchange, producers no longer declare queues. Queue names and consumer groups need an exchange, and group queues are named `group.topic`. Handler failures requeue instead of discarding and no longer end `Consume`.
 - **messaging**: `DeadLetterProducer` publishes the original message with `x-dlq-*` headers instead of a redacted `DeadLetterEnvelope`; restrict DLQ topics like their sources. `BatchProducer.Send` returns `ErrBatchPending` when a triggered flush fails and rejects messages while a full batch is pending; closed producers return `ErrClosed`. `bridge.ConsumerAsStream` acknowledges on the next `Next`.
@@ -195,6 +196,7 @@ Defaults and rules that change what an existing app sees without a compile error
 
 ### Fixed
 
+- **process**: a grandchild holding output open can no longer block `Stream` past its deadline, and canceled or failed runs no longer leave descendants running.
 - **messaging/kafka**: a handler error no longer ends consumption or lets a later offset commit past the failed message, `Component.Stop` no longer deadlocks on callbacks or ignores its context, managed consumers restart after failed commits, and a closed reader no longer loops forever.
 - **messaging/rabbitmq**: messages are no longer misrouted between topics, lost on unconfirmed publishes or discarded on handler errors, and dead channels are replaced.
 - **messaging**: failed redeliveries are no longer dropped by deduplication, dead letters can be replayed, batches survive publish failures and the batch timer keeps firing, bridged consumers neither acknowledge early nor report errors as end of stream, and shutdown no longer dead-letters messages.

@@ -30,7 +30,9 @@ type StreamChunk struct {
 
 // Stream executes a subprocess and emits stdout/stderr chunks while it runs. When emit is non-nil,
 // Stream invokes it sequentially from an internal goroutine. The callback should return promptly;
-// a slow callback can still apply backpressure to subprocess pipe reads after the internal buffer fills.
+// a slow callback applies backpressure to subprocess output after the internal buffer fills, and one
+// that stalls past the grace period after exit truncates the output with an error. Cancellation and
+// descendant handling match [Run].
 func Stream(ctx context.Context, cmd Command, emit func(StreamChunk)) (*Result, error) {
 	if cmd.Binary == "" {
 		return nil, goerrors.MissingField("binary")
@@ -38,84 +40,51 @@ func Stream(ctx context.Context, cmd Command, emit func(StreamChunk)) (*Result, 
 
 	policy := resolveLifecycle(cmd)
 
+	start := time.Now()
+	stdout := newLimitedBuffer(cmd.MaxOutputBytes)
+	stderr := newLimitedBuffer(cmd.MaxOutputBytes)
+
+	var emitWG sync.WaitGroup
+	var chunks chan StreamChunk
+	var outWriter, errWriter io.Writer = stdout, stderr
+	if emit != nil {
+		chunks = make(chan StreamChunk, 64)
+		outWriter = chunkWriter{capture: stdout, stream: StreamStdout, chunks: chunks}
+		errWriter = chunkWriter{capture: stderr, stream: StreamStderr, chunks: chunks}
+		emitWG.Go(func() {
+			for chunk := range chunks {
+				emit(chunk)
+			}
+		})
+	}
+	finishEmit := func() {
+		if chunks != nil {
+			close(chunks)
+			emitWG.Wait()
+		}
+	}
+
 	// A fresh command is built on every start attempt: an ETXTBSY retry cannot reuse a
-	// Cmd whose Start already failed. The pipes are recreated per attempt and captured
-	// for the reader goroutines below once a start succeeds.
-	var (
-		c                      *exec.Cmd
-		stdoutPipe, stderrPipe io.ReadCloser
-	)
-	var buildErr error
+	// Cmd whose Start already failed. exec copies output through the writers, so
+	// WaitDelay also bounds output held open by descendants.
+	var c *exec.Cmd
 	err := startWithETXTBSYRetry(func() error {
 		c = exec.CommandContext(ctx, cmd.Binary, cmd.Args...) //nolint:gosec // dynamic args are the purpose of this package
 		c.Dir = cmd.Dir
 		c.Env = mergeEnv(cmd)
 		applyInput(c, cmd)
+		c.Stdout, c.Stderr = outWriter, errWriter
 		applyLifecycle(c, policy)
-
-		if stdoutPipe, buildErr = c.StdoutPipe(); buildErr != nil {
-			return buildErr
-		}
-		if stderrPipe, buildErr = c.StderrPipe(); buildErr != nil {
-			return buildErr
-		}
 		return c.Start()
 	})
-	if buildErr != nil {
-		return nil, fmt.Errorf("process: pipe: %w", buildErr)
-	}
 	if err != nil {
+		finishEmit()
 		return nil, SpawnError(fmt.Sprintf("process: start %s", cmd.Binary), err)
 	}
 
-	start := time.Now()
-	stdout := newLimitedBuffer(cmd.MaxOutputBytes)
-	stderr := newLimitedBuffer(cmd.MaxOutputBytes)
-
-	var wg sync.WaitGroup
-	var emitWG sync.WaitGroup
-	var copyErr error
-	var copyMu sync.Mutex
-	recordCopyErr := func(err error) {
-		if err == nil {
-			return
-		}
-		copyMu.Lock()
-		defer copyMu.Unlock()
-		if copyErr == nil {
-			copyErr = err
-		}
-	}
-
-	var chunks chan StreamChunk
-	if emit != nil {
-		chunks = make(chan StreamChunk, 64)
-		emitWG.Add(1)
-		go func() {
-			defer emitWG.Done()
-			for chunk := range chunks {
-				emit(chunk)
-			}
-		}()
-	}
-
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		recordCopyErr(copyStream(stdoutPipe, stdout, StreamStdout, chunks))
-	}()
-	go func() {
-		defer wg.Done()
-		recordCopyErr(copyStream(stderrPipe, stderr, StreamStderr, chunks))
-	}()
-
-	wg.Wait()
 	waitErr := c.Wait()
-	if chunks != nil {
-		close(chunks)
-		emitWG.Wait()
-	}
-	duration := time.Since(start)
+	cleanupErr := killLeftovers(c, policy, waitErr)
+	finishEmit()
 
 	result := &Result{
 		Stdout:          stdout.Bytes(),
@@ -123,53 +92,28 @@ func Stream(ctx context.Context, cmd Command, emit func(StreamChunk)) (*Result, 
 		Stderr:          stderr.Bytes(),
 		StderrTruncated: stderr.Truncated(),
 		ExitCode:        exitCodeOf(c.ProcessState),
-		Duration:        duration,
+		Duration:        time.Since(start),
 		Forced:          wasForced(c.ProcessState),
 	}
 
-	if copyErr != nil {
-		return result, fmt.Errorf("process: stream output: %w", copyErr)
-	}
 	if waitErr != nil {
-		switch {
-		case stderrors.Is(ctx.Err(), context.DeadlineExceeded):
-			result.TimedOut = true
-			return result, goerrors.Timeout("process").WithCause(waitErr)
-		case stderrors.Is(ctx.Err(), context.Canceled):
-			result.Canceled = true
-			return result, goerrors.Canceled("process").WithCause(waitErr)
-		}
-		return result, goerrors.Internal(
-			fmt.Errorf("process: exit code %s: %w", exitCodeLabel(result.ExitCode), waitErr),
-		).WithDetail("exit_code", result.ExitCodeOr(-1))
+		return result, stderrors.Join(classifyRunError(ctx, cmd, result, c.ProcessState != nil, waitErr), cleanupErr)
 	}
-
 	return result, nil
 }
 
-func copyStream(r io.Reader, capture *limitedBuffer, stream StreamName, chunks chan<- StreamChunk) error {
-	buf := make([]byte, 32*1024)
-	for {
-		n, err := r.Read(buf)
-		if n > 0 {
-			data := buf[:n]
-			if chunks == nil {
-				if _, writeErr := capture.Write(data); writeErr != nil {
-					return writeErr
-				}
-			} else {
-				chunk := append([]byte(nil), data...)
-				if _, writeErr := capture.Write(chunk); writeErr != nil {
-					return writeErr
-				}
-				chunks <- StreamChunk{Stream: stream, Data: chunk}
-			}
-		}
-		if err != nil {
-			if err == io.EOF {
-				return nil
-			}
-			return err
-		}
+// chunkWriter captures one output stream and forwards copies of it to the emit goroutine.
+type chunkWriter struct {
+	capture *limitedBuffer
+	stream  StreamName
+	chunks  chan<- StreamChunk
+}
+
+func (w chunkWriter) Write(p []byte) (int, error) {
+	chunk := append([]byte(nil), p...)
+	if _, err := w.capture.Write(chunk); err != nil {
+		return 0, err
 	}
+	w.chunks <- StreamChunk{Stream: w.stream, Data: chunk}
+	return len(p), nil
 }
