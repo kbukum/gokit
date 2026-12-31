@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"strings"
+
+	apperrors "github.com/kbukum/gokit/errors"
 )
 
 // ContentAddressableStorage wraps a Storage backend with hash-based deduplication.
@@ -84,7 +87,10 @@ func (c *ContentAddressableStorage) Store(ctx context.Context, reader io.Reader,
 
 // Get retrieves content by its hex-encoded hash.
 func (c *ContentAddressableStorage) Get(ctx context.Context, hexHash string) (io.ReadCloser, error) {
-	key := c.prefix + hexHash
+	key, err := c.key(hexHash)
+	if err != nil {
+		return nil, err
+	}
 	rc, err := c.storage.Download(ctx, key)
 	if err != nil {
 		return nil, fmt.Errorf("content addressable: download %q: %w", hexHash, err)
@@ -94,7 +100,10 @@ func (c *ContentAddressableStorage) Get(ctx context.Context, hexHash string) (io
 
 // Exists checks if content with the given hex-encoded hash exists.
 func (c *ContentAddressableStorage) Exists(ctx context.Context, hexHash string) (bool, error) {
-	key := c.prefix + hexHash
+	key, err := c.key(hexHash)
+	if err != nil {
+		return false, err
+	}
 	exists, err := c.storage.Exists(ctx, key)
 	if err != nil {
 		return false, fmt.Errorf("content addressable: exists %q: %w", hexHash, err)
@@ -104,7 +113,10 @@ func (c *ContentAddressableStorage) Exists(ctx context.Context, hexHash string) 
 
 // Delete removes content by its hex-encoded hash.
 func (c *ContentAddressableStorage) Delete(ctx context.Context, hexHash string) error {
-	key := c.prefix + hexHash
+	key, err := c.key(hexHash)
+	if err != nil {
+		return err
+	}
 	if err := c.storage.Delete(ctx, key); err != nil {
 		return fmt.Errorf("content addressable: delete %q: %w", hexHash, err)
 	}
@@ -113,10 +125,22 @@ func (c *ContentAddressableStorage) Delete(ctx context.Context, hexHash string) 
 
 // URL returns the URL for content by its hex-encoded hash.
 func (c *ContentAddressableStorage) URL(ctx context.Context, hexHash string) (string, error) {
-	key := c.prefix + hexHash
+	key, err := c.key(hexHash)
+	if err != nil {
+		return "", err
+	}
 	u, err := c.storage.URL(ctx, key)
 	if err != nil {
 		return "", fmt.Errorf("content addressable: url %q: %w", hexHash, err)
 	}
 	return u, nil
+}
+
+// key accepts only the lowercase hex digest the hasher produces, so a caller cannot address other objects through the prefix.
+func (c *ContentAddressableStorage) key(hexHash string) (string, error) {
+	want := hex.EncodedLen(c.hasher().Size())
+	if len(hexHash) != want || strings.Trim(hexHash, "0123456789abcdef") != "" {
+		return "", apperrors.InvalidInput("hash", fmt.Sprintf("A %d character lowercase hex digest is required", want))
+	}
+	return c.prefix + hexHash, nil
 }
