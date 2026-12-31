@@ -41,7 +41,7 @@ go build -ldflags "-X github.com/kbukum/gokit/version.buildVersion=1.2.3 \
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `VersionInfo` | Struct with Version, GitCommit, GitBranch, BuildTime, GoVersion, BuildDate, IsRelease, IsDirty |
 | `GetVersionInfo()` | Returns full `*VersionInfo` struct |
 | `GetShortVersion()` | Returns `version-commit` string |

@@ -43,7 +43,7 @@ func main() {
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Codec` | Interface encoding/decoding one text format through the `Value` model |
 | `Value` (`= any`) | Canonical format-neutral tree (documented opaque-value exception) |
 | `Encode[T](codec, value)` / `Decode[T](codec, contents)` | Generic typed encode/decode |

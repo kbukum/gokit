@@ -50,7 +50,7 @@ Because Go methods cannot introduce new type parameters, steps are appended with
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `New[T]()` | Start a builder whose input and current output types are both `T` |
 | `Then(b, step)` | Append a `Step[M, N]`, transforming the output type from `M` to `N` |
 | `Builder.Build()` | Produce a `*Chain[I, O]` |

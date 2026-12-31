@@ -37,7 +37,7 @@ func main() {
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Generate[T](opts...)` | Generate a JSON Schema (`JSON`) from a Go type |
 | `From(reflectType, opts...)` | Generate a schema from a `reflect.Type` |
 | `JSON` (`= map[string]any`) | Plain JSON Schema document |

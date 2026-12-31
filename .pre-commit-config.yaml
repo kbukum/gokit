@@ -1,13 +1,15 @@
-# Pre-commit hooks for gokit. Install with: pre-commit install
-# https://pre-commit.com
-#
-# Closes F-067 — repository hygiene: no .pre-commit-config.yaml.
+# Git hooks. Install them and the pinned tools they call with `make hooks`.
+# Git exports repository variables to hooks. Hooks that run tests or git go through `make`, which drops them; the secret scan keeps only GIT_INDEX_FILE, which names the staged changes.
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # v6.0.0
     hooks:
       - id: trailing-whitespace
         exclude: '\.golden$'
+        args: [--markdown-linebreak-ext=md]
       - id: end-of-file-fixer
         exclude: '\.golden$'
       - id: check-yaml
@@ -16,19 +18,69 @@ repos:
         args: [--maxkb=500]
       - id: check-merge-conflict
       - id: detect-private-key
-
-  - repo: https://github.com/dnephin/pre-commit-golang
-    rev: v0.5.1
-    hooks:
-      - id: go-fmt
-      - id: go-vet-mod
-      - id: go-mod-tidy
+        exclude: '^security/security_audit_test\.go$' # fixture key for TLS config tests
 
   - repo: local
     hooks:
-      - id: golangci-lint
-        name: golangci-lint
-        entry: golangci-lint run --fix --timeout=3m
-        types: [go]
+      - id: gitleaks
+        name: secret scan (staged)
+        entry: env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR .tools/bin/gitleaks git --pre-commit --staged --redact --no-banner
         language: system
         pass_filenames: false
+      - id: go-format
+        name: Go format
+        entry: .tools/bin/golangci-lint fmt --diff
+        language: system
+        types: [go]
+      - id: markdownlint
+        name: Markdown lint
+        entry: scripts/markdown/node_modules/.bin/markdownlint-cli2 --no-globs
+        language: system
+        types: [markdown]
+      - id: links
+        name: Markdown links and anchors
+        entry: make markdown-check
+        language: system
+        types: [markdown]
+        pass_filenames: false
+      - id: actionlint
+        name: actionlint
+        entry: make actionlint
+        language: system
+        files: '^\.github/workflows/'
+        pass_filenames: false
+      - id: zizmor
+        name: zizmor
+        entry: make zizmor
+        language: system
+        files: '^(\.github/(workflows/|actions/|dependabot\.yml|zizmor\.yml)|\.pre-commit-config\.yaml)'
+        pass_filenames: false
+      - id: guard
+        name: agent guard tests
+        entry: make guard-test
+        language: system
+        files: '^\.github/hooks/'
+        pass_filenames: false
+
+      # Heavier checks on push.
+      - id: tidy
+        name: module tidiness and replace graph
+        entry: make replace-check tidy-check
+        language: system
+        stages: [pre-push]
+        pass_filenames: false
+        files: '(\.go|go\.mod|go\.sum)$'
+      - id: lint
+        name: golangci-lint
+        entry: make lint
+        language: system
+        stages: [pre-push]
+        pass_filenames: false
+        files: '(\.go|go\.mod|\.golangci\.yml)$'
+      - id: test
+        name: affected tests
+        entry: make test-affected BASE=origin/main
+        language: system
+        stages: [pre-push]
+        pass_filenames: false
+        files: '(\.go|go\.mod|go\.sum)$'

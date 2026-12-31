@@ -93,7 +93,7 @@ A protocol consumer sets `Request.RequireStreamCompletion` and must call `Stream
 Every call has a limit at each stage. The caller's deadline always wins when it is shorter.
 
 | Stage | Buffered (`Do`) | Stream (`DoStream`) |
-|---|---|---|
+| --- | --- | --- |
 | Admission | `ResiliencePolicy` (limiter, bulkhead, breaker) | Same, held until the stream closes |
 | Dial (DNS + TCP) | 10s with `EndpointPolicy` (`security.WithEndpointDialBudget`), otherwise 30s (Go's default) | `Stream.ConnectTimeout` (10s) |
 | TLS handshake | Go's default (10s) | Included in `Stream.ConnectTimeout` |
@@ -109,7 +109,7 @@ Every call has a limit at each stage. The caller's deadline always wins when it 
 For raw HTTP/SSE peers, `NewTracingTransport(next, TracingConfig{Tracer: tracer, Operation: "events.subscribe"})` decorates an owned client's transport with an injected tracer and optional propagator. Handle its configuration error before assigning the transport. `Operation` is a fixed declared route/procedure, not a URL. It clones request headers, replaces stale propagation, strips baggage and keeps the span open through response consumption or close. It adds no retries or deadlines; retain the client's existing budgets and redirect policy. Explicit `http.Client.CloseIdleConnections` still reaches the wrapped transport. Use Connect's RPC interceptor instead for Connect clients.
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Client` | Base HTTP client with auth, TLS, resilience |
 | `Config` | Client configuration (BaseURL, Timeout, Auth, TLS, Retry, CB, RateLimiter) |
 | `Request` / `Response` | HTTP request and response types |

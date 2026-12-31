@@ -1,0 +1,7 @@
+// Command files are frontmatter plus a one-line route to a skill; they need no heading.
+{
+  "extends": "../../.markdownlint-cli2.jsonc",
+  "config": {
+    "MD041": false
+  }
+}

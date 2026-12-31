@@ -113,7 +113,7 @@ Each send accepts an optional synchronous header hook for explicit application p
 ## Key Types & Functions
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `Config` | Server-side config: SendMaxBytes, ReadMaxBytes, Enabled |
 | `Service` | Interface — `Path() string`, `Handler() http.Handler` |
 | `NewService(path, handler)` | Create a Service from path and handler |

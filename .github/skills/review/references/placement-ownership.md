@@ -7,7 +7,7 @@ Rules: [Placement and reuse](../../../engineering.md#placement-and-reuse). Model
 ## Look for
 
 | Check | Severity |
-|---|---|
+| --- | --- |
 | Upward import or cycle against the [layer table](../../../../docs/ARCHITECTURE.md#package-layers) | blocker |
 | Heavy dependency in the root module, or a foundation concern buried in a sub-module | blocker |
 | A local helper, error type, retry loop, HTTP client, subprocess call, or path check that an owner already provides | blocker |

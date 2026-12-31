@@ -3,6 +3,7 @@ package workload
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -1080,6 +1081,8 @@ func TestParseMemory_Errors(t *testing.T) {
 		{"", "empty memory string"},
 		{"abc", "parse memory"},
 		{"-1m", "non-negative"},
+		{"9999999999999t", "overflows"},
+		{"8388608t", "overflows"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
@@ -1126,6 +1129,12 @@ func TestParseCPU_Errors(t *testing.T) {
 		{"", "empty CPU string"},
 		{"abc", "parse CPU"},
 		{"xyzm", "parse CPU"},
+		{"-1", "non-negative"},
+		{"-500m", "non-negative"},
+		{"NaN", "finite"},
+		{"+Inf", "finite"},
+		{"1e300", "overflows"},
+		{"9223372036854.775807m", "overflows"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
@@ -1138,6 +1147,25 @@ func TestParseCPU_Errors(t *testing.T) {
 			}
 		})
 	}
+}
+
+func FuzzParseResources(f *testing.F) {
+	for _, seed := range []string{"512m", "2gi", "9999999999999t", "0.5", "-1", "NaN", "1e300"} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, s string) {
+		if mem, err := ParseMemory(s); err == nil {
+			if mem < 0 {
+				t.Fatalf("ParseMemory(%q) = %d, want non-negative", s, mem)
+			}
+			if again, err := ParseMemory(strconv.FormatInt(mem, 10)); err != nil || again != mem {
+				t.Fatalf("ParseMemory(%d) = %d, %v", mem, again, err)
+			}
+		}
+		if cpu, err := ParseCPU(s); err == nil && cpu < 0 {
+			t.Fatalf("ParseCPU(%q) = %d, want non-negative", s, cpu)
+		}
+	})
 }
 
 func TestFormatMemory(t *testing.T) {

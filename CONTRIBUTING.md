@@ -4,12 +4,11 @@ gokit is a pre-1.0 alpha. Contributions are welcome. The rules every change foll
 
 ## Prerequisites
 
-Tool versions are pinned in [`go.mod`](go.mod) and [CI](.github/workflows/ci.yml). Install the same versions locally.
+Go, Toven and the CI tools are pinned in [`go.mod`](go.mod), the [Makefile](Makefile) and [CI](.github/workflows/ci.yml). `make tools` installs the pinned tools into `.tools/`; `make` targets use them before any global install.
 
 - **Go** — the version in `go.mod`.
 - **[Toven](https://github.com/kbukum/toven)** — runs the workspace `make` gates. Install with `brew tap kbukum/tap && brew install toven` or see [installation](https://github.com/kbukum/toven/blob/main/docs/installation.md).
-- **Python 3** — CI helper scripts (`scripts/*.py`).
-- **golangci-lint v2**, **govulncheck**, **go-licenses** — for `make lint`, `make vuln`, and `make licenses`.
+- **Node.js** and **Python 3.11+** — Markdown and workflow checks, Git hooks and CI helper scripts.
 - **shellcheck** — used by `make actionlint` for workflow `run:` scripts.
 - **ast-grep** — for the advisory `make structure` guard; it installs itself if missing.
 - **Docker** — for `make test-integration` and `make ci` (local CI via [act](https://github.com/nektos/act)).
@@ -19,8 +18,10 @@ Tool versions are pinned in [`go.mod`](go.mod) and [CI](.github/workflows/ci.yml
 ```bash
 git clone https://github.com/kbukum/gokit.git
 cd gokit
-make check   # build + vet + test across all modules
-make lint    # golangci-lint across all modules
+make hooks    # pinned tools plus the pre-commit and pre-push hooks
+make check    # build + vet + test across all modules
+make lint     # golangci-lint across all modules
+make quality  # docs, workflows, secrets, scripts and tool audits
 ```
 
 ## Daily workflow
@@ -68,7 +69,8 @@ All modules are tagged together at the same version, per module path (`v0.2.0`, 
 
 CI calls the same `make` targets you run locally, with a pinned Toven release. Modules and fuzz targets are discovered at runtime.
 
-- **Gate** — Go version, changelog, CI script tests, workflow lint, replace graph, tidiness, and the fuzz plan. Docs-only pull requests skip the Go jobs but still check the changelog.
+- **Gate** — Go version, replace graph, tidiness, and the fuzz plan. Docs-only pull requests skip the Go jobs.
+- **Repository checks** (`make quality`, every change) — Markdown lint and links, actionlint, zizmor, a secret scan of history, the agent guard tests, CI script tests, the changelog heading and audits of the pinned tools.
 - **Check** — `make build vet test-coverage` on the `go.mod` floor and the latest Go. A module below its coverage floor fails; coverage also goes to Codecov.
 - **Lint** (plus the advisory `make structure`), **Security** (`make vuln`), **Licenses**, **Integration** (`make test-integration`), and macOS checks for platform-sensitive modules.
 - **Fuzz** — pull requests fuzz affected modules, `main` fuzzes everything, and a nightly run fuzzes longer. Failing inputs are uploaded as artifacts.

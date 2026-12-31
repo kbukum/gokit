@@ -50,7 +50,7 @@ instances, _ := comp.Discovery().Discover(ctx, "user-service")
 ## Key Types & Functions
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `Registry` | Interface — `Register`, `Deregister`, `Close` |
 | `Discovery` | Interface — `Discover`, `Watch`, `Close` |
 | `Component` | Managed lifecycle — `Start`, `Stop`, `Health`, `Registry`, `Discovery` |
@@ -62,7 +62,7 @@ instances, _ := comp.Discovery().Discover(ctx, "user-service")
 ### Providers
 
 | Package | Description |
-|---|---|
+| --- | --- |
 | `discovery/consul` | HashiCorp Consul — `NewProvider(cfg, log)` with full Register/Discover/Watch |
 | `discovery/static` | In-memory static endpoints — `NewProvider(endpoints)` for dev/testing |
 

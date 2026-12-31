@@ -1,0 +1,7 @@
+# Python tools for repository checks. Regenerate the hashed lock after changes:
+#   uv pip compile --universal --generate-hashes --python-version 3.11 scripts/requirements.in -o scripts/requirements.txt
+pip-audit==2.10.1
+pre-commit==4.7.0
+pytest==9.1.1
+PyYAML==6.0.3
+zizmor==1.33.1

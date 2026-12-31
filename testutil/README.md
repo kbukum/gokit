@@ -42,7 +42,7 @@ A failed start returns both the original failure and rollback failures.
 **Reset is not restart.** Server and Connect fixtures preserve handlers and the live origin on reset. Clear application data separately, with requests quiesced, and reset before signing in. Use Stop/Start for an owned restart. HTTP teardown drains for at most the stop deadline (10 seconds without a shorter deadline), then closes remaining owned connections and returns the deadline/cancellation error. Handlers must honor request cancellation: Go cannot forcibly stop arbitrary handler code.
 
 | Proof | Helper and boundary |
-|---|---|
+| --- | --- |
 | Deterministic lifecycle failures | `component/testutil.Component` doubles; no database or network claim |
 | HTTP/SSE and Connect | `server/testutil` and TLS/HTTP2 `connect/testutil`; real loopback connections, not a consumer binary |
 | Small SQL unit fixtures | `database/testutil` in-memory SQLite/AutoMigrate; not production migration or persistence proof |
@@ -97,14 +97,14 @@ func TestMyFeature(t *testing.T) {
             t.Error(err)
         }
     }()
-    
+
     // Your test code here...
 }
 
 func TestMyFeatureAutoCleanup(t *testing.T) {
     // Option 2: Automatic cleanup with testing.T
     testutil.T(t).Setup(myComponent)
-    
+
     // Component is automatically cleaned up when test ends
     // Your test code here...
 }
@@ -115,7 +115,7 @@ func TestMyFeatureAutoCleanup(t *testing.T) {
 ```go
 func TestIntegration(t *testing.T) {
     manager := testutil.NewManager(t.Context())
-    
+
     // Add components
     for _, dependency := range []component.Component{databaseComponent, cacheComponent, messagingComponent} {
         if err := manager.Add(dependency); err != nil {
@@ -127,12 +127,12 @@ func TestIntegration(t *testing.T) {
             t.Error(err)
         }
     })
-    
+
     // Start all components
     if err := manager.StartAll(); err != nil {
         t.Fatal(err)
     }
-    
+
     // Your integration test here...
 }
 ```
@@ -142,31 +142,31 @@ func TestIntegration(t *testing.T) {
 ```go
 func TestWithStateReset(t *testing.T) {
     testutil.T(t).Setup(dbComponent)
-    
+
     // Run first test case
     // ... modify database state ...
-    
+
     // Reset to initial state
     testutil.T(t).Reset(dbComponent)
-    
+
     // Run second test case with clean state
 }
 
 func TestWithSnapshotRestore(t *testing.T) {
     testutil.T(t).Setup(dbComponent)
-    
+
     // Setup initial test data
     // ... populate database ...
-    
+
     // Capture current state
     snapshot := testutil.T(t).Snapshot(dbComponent)
-    
+
     // Run test that modifies state
     // ... modify database ...
-    
+
     // Restore to snapshot
     testutil.T(t).Restore(dbComponent, snapshot)
-    
+
     // State is back to the snapshot point
 }
 ```
@@ -180,7 +180,7 @@ The `TestComponent` interface extends `component.Component` with testing-specifi
 ```go
 type TestComponent interface {
     component.Component  // Name(), Start(), Stop(), Health()
-    
+
     // Testing-specific methods
     Reset(ctx context.Context) error
     Snapshot(ctx context.Context) (any, error)
@@ -189,6 +189,7 @@ type TestComponent interface {
 ```
 
 This hybrid approach provides:
+
 - **Consistency**: Same lifecycle pattern as production components
 - **Flexibility**: Can be used as both a Component and a test helper
 - **Integration**: Works with existing component infrastructure (Registry, etc.)
@@ -298,14 +299,14 @@ Use `Reset()` to ensure test isolation within table-driven tests:
 ```go
 func TestCases(t *testing.T) {
     testutil.T(t).Setup(dbComponent)
-    
+
     tests := []struct {
         name string
         // ...
     }{
         // test cases...
     }
-    
+
     for _, tt := range tests {
         t.Run(tt.name, func(t *testing.T) {
             testutil.T(t).Reset(dbComponent)  // Clean state for each case
@@ -412,7 +413,7 @@ func (c *TestMyComponent) Restore(ctx context.Context, snapshot any) error {
 
 Module-specific test utilities should be placed in a `testutil` subdirectory:
 
-```
+```text
 database/
 ├── testutil/
 │   ├── component.go      # Database test component
@@ -434,6 +435,7 @@ Each module testutil provides domain-specific test helpers while conforming to t
 ## Examples
 
 See the test files for comprehensive examples:
+
 - `component_test.go` - TestComponent interface tests
 - `manager_test.go` - TestManager usage patterns
 - `helpers_test.go` - Helper function examples
@@ -490,6 +492,7 @@ func TestClientSendsAuthHeader(t *testing.T) {
 ## Contributing
 
 When adding new test components:
+
 1. Implement the `TestComponent` interface
 2. Write comprehensive tests for the component
 3. Document usage patterns in the component's README

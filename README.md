@@ -10,7 +10,7 @@
 > **Status — pre-1.0 alpha.** APIs may change in a minor release; patch releases do not break them. Breaking changes are listed in [`CHANGELOG.md`](CHANGELOG.md). See the [SemVer policy](docs/policy/SEMVER.md).
 >
 > **Latest release — `v0.2.0`.** Latest prerelease — `v0.3.0-alpha.1`, for evaluation and integration testing; APIs may change before the stable `v0.3.0`.
-
+>
 > **Sibling project.** gokit (Go, this repo) · [**rskit**](https://github.com/kbukum/rskit) (Rust).
 > Shared abstractions (`AppError`, `Component`, `Provider`, `Stream`, lifecycle hooks) aim for parity in capability and wire contracts; each kit stays idiomatic to its language.
 
@@ -19,7 +19,7 @@
 Modules are organized into domains for scoped development. Domains are `[groups.*]` in [`toven.toml`](toven.toml); Toven checks that each domain only depends on the domains it allows. `toven groups` lists them, and the [Module Index](docs/MODULE-INDEX.md) shows the full breakdown.
 
 | Domain | Focus | Quick check |
-|--------|-------|-------------|
+| -------- | ------- | ------------- |
 | foundation | Root module: core types, config, logging, patterns, observability, resilience, security, bootstrap, stream, DAG, workers, SSE, CLI; `schema`, `testutil` | `make check-foundation` |
 | composition | Stateful stores, DAG test helpers | `make check-composition` |
 | transport | Server, HTTP, gRPC, connect, discovery | `make check-transport` |
@@ -106,7 +106,7 @@ More examples → [`docs/EXAMPLES.md`](docs/EXAMPLES.md). Full package list → 
 ## Documentation
 
 | Topic | Link |
-|---|---|
+| --- | --- |
 | All packages & sub-modules | [`docs/PACKAGES.md`](docs/PACKAGES.md) |
 | Usage examples | [`docs/EXAMPLES.md`](docs/EXAMPLES.md) |
 | Where code goes | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |

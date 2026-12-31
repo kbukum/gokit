@@ -5,11 +5,13 @@
 Domains are `[groups.*]` in `toven.toml`, listed lowest layer first. Run one with `make check-<domain>`.
 
 ## 🧱 Foundation  (`make check-foundation`)
+
 Root module packages: foundation types, config, logging, validation, encryption, codec, fs, schema; shared test helpers (testutil); component lifecycle, providers, DI, hooks; observability, resilience, security; bootstrap, stream, DAG, chain, worker, process; SSE; CLI
 
 gokit (root) · schema · testutil
 
 ## 🏗️ Composition  (`make check-composition`)
+
 Stateful state stores and DAG test helpers
 
 dag/testutil · stateful
@@ -17,6 +19,7 @@ dag/testutil · stateful
 May depend on: foundation
 
 ## 🛠️ Devtools  (`make check-devtools`)
+
 Developer tooling: git
 
 git · git/testutil
@@ -24,6 +27,7 @@ git · git/testutil
 May depend on: foundation
 
 ## 🎬 Media  (`make check-media`)
+
 Light detection, metadata, image ops, time/spatial, subtitles
 
 media
@@ -31,6 +35,7 @@ media
 May depend on: foundation
 
 ## 🌐 Transport  (`make check-transport`)
+
 Server, HTTP client, gRPC, connect, discovery
 
 connect · connect/testutil · discovery · discovery/testutil · grpc · httpclient · server · server/testutil
@@ -38,6 +43,7 @@ connect · connect/testutil · discovery · discovery/testutil · grpc · httpcl
 May depend on: foundation
 
 ## 🔑 Auth  (`make check-auth`)
+
 Authentication and authorization
 
 auth · authz
@@ -45,6 +51,7 @@ auth · authz
 May depend on: foundation, transport
 
 ## 🧠 AI  (`make check-ai`)
+
 LLM, inference, embedding, agent, tool, MCP, skill, model sources
 
 agent · ai · embedding · inference · inference/tgi · inference/triton · inference/vllm · llm · llm/providers · llm/tokenizer/huggingface · llm/tokenizer/tiktoken · mcp · modelhub · skill · tool
@@ -52,6 +59,7 @@ agent · ai · embedding · inference · inference/tgi · inference/triton · in
 May depend on: auth, foundation, transport
 
 ## 💾 Data  (`make check-data`)
+
 Database, cache, storage, vectorstore, messaging
 
 auth/session/database · cache · cache/redis · database · database/postgres · database/postgres/testutil · database/sqlite · database/testutil · messaging · messaging/kafka · messaging/nats · messaging/nats/testutil · messaging/rabbitmq · storage · storage/gcs · storage/s3 · storage/s3/testutil · storage/testutil · vectorstore · vectorstore/qdrant
@@ -59,6 +67,7 @@ auth/session/database · cache · cache/redis · database · database/postgres �
 May depend on: auth, foundation, transport
 
 ## ⚙️ Infra  (`make check-infra`)
+
 Workload management, benchmarking, dataset, auth test host
 
 auth/testhost · bench · bench/storage · dataset · workload · workload/dmr · workload/lmstudio · workload/ollama · workload/openaicompat · workload/testutil

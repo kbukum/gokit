@@ -5,7 +5,7 @@ The canonical **concern → owning module** map for gokit. Before adding any sha
 This map names *who* owns each concern; the *how to judge* procedure (reuse / enhance / add / justify) lives in the [placement and ownership review lens](../.github/skills/review/references/placement-ownership.md). Layers and module kinds are in [`ARCHITECTURE.md`](ARCHITECTURE.md). Start here, then check each low-level operation against that lens.
 
 | Concern | Owner | Reuse this, not | Notes |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Data formats (JSON/TOML/…) | `codec` | hand-rolled `encoding/json` / `BurntSushi/toml` wrappers, per-package marshal helpers | `codec/json.go`, `codec/toml.go`, `codec/framing`, `codec/value` |
 | Generic helpers (slices/maps/clock/copy/casing/env/hashing/templates) | `util` + modern stdlib (`slices`/`maps`/`cmp`) | a fresh local helper, `sort.Slice` where `slices.SortFunc` fits | scoped foundation owner, not a dumping ground |
 | Filesystem / path safety / atomic writes | `fs` | raw `os` + `filepath.EvalSymlinks` + `Rel` escape checks, non-atomic `os.WriteFile` | path confinement, symlink-escape rejection, atomic writes |

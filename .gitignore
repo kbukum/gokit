@@ -43,6 +43,10 @@ bin/
 dist/
 target/
 
+# Pinned repository tools (`make tools`)
+.tools/
+node_modules/
+
 # Docs generated artifacts
 docs/testutil*.md
 

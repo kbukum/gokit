@@ -49,7 +49,7 @@ func main() {
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Component` | Interface: `Name()`, `Start()`, `Stop()`, `Health()` |
 | `Health` | Health status with name, status, message |
 | `Registry` | Manages component lifecycle with deterministic ordering |

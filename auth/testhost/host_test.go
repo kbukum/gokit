@@ -15,6 +15,9 @@ import (
 	"github.com/kbukum/gokit/security/tlstest"
 )
 
+// hangGuard fails a stuck request. Logins hash with Argon2id under the race detector, which takes seconds on a busy host, so it is far above normal latency.
+const hangGuard = 30 * time.Second
+
 type sessionDocument struct {
 	Status   string `json:"status"`
 	Identity struct {
@@ -56,7 +59,7 @@ func liveHost(t *testing.T, configure ...func(*Config)) (*Host, *http.Client, Fi
 	}
 	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: certs.CertPool, MinVersion: tls.VersionTLS13}}
 	t.Cleanup(transport.CloseIdleConnections)
-	return host, &http.Client{Transport: transport, Jar: jar, Timeout: 5 * time.Second}, fixture
+	return host, &http.Client{Transport: transport, Jar: jar, Timeout: hangGuard}, fixture
 }
 
 // fixtureResponse borrows a body whose lifetime is owned by the test cleanup.
@@ -64,7 +67,7 @@ type fixtureResponse struct{ *http.Response }
 
 func request(t *testing.T, client *http.Client, method, address, body, csrf string) *fixtureResponse {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), hangGuard)
 	t.Cleanup(cancel)
 	req, err := http.NewRequestWithContext(ctx, method, address, strings.NewReader(body))
 	if err != nil {

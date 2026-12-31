@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kbukum/gokit/git/internal/gitenv"
 	"github.com/kbukum/gokit/git/internal/model"
 	"github.com/kbukum/gokit/process"
 	"github.com/kbukum/gokit/util"
@@ -646,9 +647,10 @@ func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 
 	result, err := process.Run(context.Background(), process.Command{
-		Binary: "git",
-		Args:   args,
-		Dir:    dir,
+		Binary:   "git",
+		Args:     args,
+		Dir:      dir,
+		UnsetEnv: gitenv.RedirectVars(),
 	})
 	if err != nil {
 		t.Fatalf("git %v failed: %v\nstdout:\n%s\nstderr:\n%s", args, err, result.Stdout, result.Stderr)

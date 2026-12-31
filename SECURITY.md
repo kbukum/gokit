@@ -5,7 +5,7 @@
 gokit is pre-1.0. Security fixes go to the latest release line.
 
 | Version | Supported |
-|---------|-----------|
+| --------- | ----------- |
 | 0.3.x prereleases | :white_check_mark: |
 | 0.2.x | :white_check_mark: until `v0.3.0` is released |
 | < 0.2 | :x: |

@@ -1,3 +1,4 @@
+<!-- markdownlint-disable-file MD041 -->
 ## Description
 
 <!-- What changed and why? Group capabilities; omit implementation narration. -->

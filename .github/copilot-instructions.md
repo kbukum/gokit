@@ -26,7 +26,7 @@ Multi-module Go infrastructure kit, pre-1.0 alpha. Core packages share the root 
 ## Where to read
 
 | Change | Read |
-|---|---|
+| --- | --- |
 | Package or module placement, imports, shared helpers | [Placement and reuse](engineering.md#placement-and-reuse), [Architecture](../docs/ARCHITECTURE.md) |
 | Exported API, signatures, versioning | [Public API and stability](engineering.md#public-api-and-stability) |
 | Errors, retries, remote calls | [Errors and resilience](engineering.md#errors-and-resilience) |

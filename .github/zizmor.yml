@@ -1,0 +1,4 @@
+rules:
+  # The `$/` self-repository syntax is not accepted by the pinned actionlint yet, so local actions keep `./`.
+  self-repository:
+    disable: true

@@ -97,7 +97,7 @@ fmt.Println(img.MimeType, img.Width, img.Height)
 ```
 
 | Check | How |
-|---|---|
+| --- | --- |
 | Type | From the bytes only. SVG, HTML, GIF and any other format is refused. |
 | Size | Bytes, width, height and pixel count, read from the header before decoding. |
 | Content | PNG, JPEG and WebP are fully decoded. WebP's RIFF chunks and frame header are also checked. |
@@ -133,7 +133,7 @@ vtt := clip.VTT()                         // convert SRT → WebVTT
 ## Capability split (light by design)
 
 | Capability | gokit `media` | Heavy path (external) |
-|---|---|---|
+| --- | --- | --- |
 | Type/format detection (magic bytes) | ✅ | ✅ |
 | Container/metadata read (dimensions) | ✅ (stdlib image) | ✅ |
 | Cheap image ops (crop, nearest-neighbor thumbnail) | ✅ | ✅ |
@@ -156,7 +156,7 @@ The heavy path is **an external service**, never a Go reimplementation. gokit de
 ## Key types
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Type` | Media category: `Unknown`, `Video`, `Audio`, `Image`, `Text` |
 | `Format` | Format identifier (e.g. `FormatMP4`, `FormatJPEG`) |
 | `Info` | Detection result: Type, Format, MimeType, Container |

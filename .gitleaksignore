@@ -1,0 +1,15 @@
+# Reviewed test fixtures in history; none is a real credential. Format: commit:file:rule:line.
+# Placeholder SSH key path.
+9224b39c367903f754ebc697603106b351ecc850:git/auth/signing_test.go:generic-api-key:10
+# Deliberately invalid JWT signature used as a fuzz seed.
+1fc3b5c682f5aea00ef76432c8bab98240d53d76:auth/jwt/fuzz_test.go:jwt:22
+# Fake API keys for the apikey parser tests.
+79aa0f987a963464ae4b9c3bda1ed024308594b4:auth/apikey/apikey_test.go:generic-api-key:16
+79aa0f987a963464ae4b9c3bda1ed024308594b4:auth/apikey/apikey_test.go:generic-api-key:40
+79aa0f987a963464ae4b9c3bda1ed024308594b4:auth/apikey/apikey_test.go:generic-api-key:52
+79aa0f987a963464ae4b9c3bda1ed024308594b4:auth/apikey/apikey_test.go:stripe-access-token:46
+79aa0f987a963464ae4b9c3bda1ed024308594b4:auth/apikey/apikey_test.go:stripe-access-token:47
+# Public jwt.io sample token used by the log masking test.
+8de6f4682393fd72102c246ea522967502c55005:logger/masking_test.go:jwt:152
+# Documentation command text matched as a generic key.
+2225747c5bacffa1c60b4ba48c64346e39a1a4a1:.github/skills/validate/SKILL.md:generic-api-key:100

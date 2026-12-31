@@ -7,7 +7,7 @@ Rules: [Code style and structure](../../../engineering.md#code-style-and-structu
 ## Look for
 
 | Check | Severity |
-|---|---|
+| --- | --- |
 | One file mixing unrelated concerns (types, transport, helpers) | should-fix |
 | Package with many files in 2–3 separable groups that should be sub-packages | should-fix |
 | Code or imports in `doc.go` | should-fix |

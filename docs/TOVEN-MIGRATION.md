@@ -7,7 +7,7 @@ gokit's release model is **single-set lock-step, path-prefixed, registry-less**:
 ## Adoption at a glance
 
 | Area | Driver | Status |
-|---|---|---|
+| --- | --- | --- |
 | Release (plan, status, readiness, bump, tag, publish) | `toven release …` | Migrated |
 | Lock-step path-prefixed tagging of every `go.mod` | `toven release plan` / `publish` | Migrated |
 | Read-only self-hosting canary (modules, graph, release previews) | `toven` via `toven-canary.yml` | Migrated |

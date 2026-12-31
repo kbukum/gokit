@@ -14,7 +14,7 @@ gokit keeps its third-party surface small and permissively licensed. Every non-s
 These third-party modules live in opt-in sub-modules so the core stays clean.
 
 | Module (sub-module) | Dependency | License | Why |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `storage/gcs` | `cloud.google.com/go/storage`, `cloud.google.com/go/auth`, `google.golang.org/api` | Apache-2.0 / BSD-3-Clause | Google's official Cloud Storage SDK — the only supported way to talk to GCS with correct auth, resumable uploads, and retries. |
 | `vectorstore/qdrant` | `github.com/google/uuid` | BSD-3-Clause | Point-ID generation for the Qdrant adapter; the adapter itself reuses the first-party `httpclient`, so no vendor client SDK is pulled in. |
 | `database/sqlite` | `gorm.io/driver/sqlite`, `gorm.io/gorm` (→ `github.com/mattn/go-sqlite3`) | MIT | SQLite backend for the shared GORM-based `database` layer. `mattn/go-sqlite3` is **CGO** (needs a C toolchain to build); it is isolated in this sub-module so CGO never leaks into the core. |
@@ -33,7 +33,7 @@ The minimum supported toolchain is the `go` directive in the root `go.mod`. Depe
 `toven vuln` and CI use the same suppression-aware scanner. It scans each selected module independently (`GOWORK=off`) using symbol-level source analysis and fails on unsuppressed imported advisories as well as reachable ones. The wrapper controls the scan level and mode and verifies them in the output, so reduced-detail scans cannot bypass reachable-advisory controls. Malformed or incomplete scanner output fails the gate. Security, licenses, fuzz smoke tests, and integration tests run on pull requests, merge queues, and main; the aggregate gate rejects skipped jobs when Go or CI inputs changed. Temporary Dependabot ignores prevent the known affected versions below from being proposed again; they do not replace the security gate or block future patched releases.
 
 | Dependency | Selected version | Constraint |
-|---|---|---|
+| --- | --- | --- |
 | `google.golang.org/grpc` | `v1.83.2` | Patched stable release. Newer `v1.84.0` is affected by [GO-2026-6443](https://pkg.go.dev/vuln/GO-2026-6443); do not move to it or an unreleased development fix. |
 | gRPC consumers | `grpc-gateway/v2 v2.30.0`, `proto/otlp v1.11.0`, `google.golang.org/api v0.297.0` | Retain versions compatible with the patched gRPC release. Newer versions require the affected line through minimum-version selection. |
 | `k8s.io/kube-openapi` | `v0.0.0-20260721132016-d427ff9ee9ad` | The revision required by [Kubernetes apimachinery v0.37.1](https://github.com/kubernetes/apimachinery/blob/v0.37.1/go.mod). Newer development snapshots use structured-merge-diff/v7, incompatible with the released libraries' v6 schema types. |

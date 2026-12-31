@@ -59,7 +59,7 @@ func main() {
 ### Core Types
 
 | Type | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Message` | Low-level broker message with key, payload, topic, partition, offset, headers |
 | `NewMessage` | Broker-neutral constructor for low-level messages with non-nil headers |
 | `Event` | Structured domain event with ID, type, source, timestamp, and JSON data |
@@ -222,7 +222,7 @@ memory.AssertPublished(t, broker, "my-topic", func(msg messaging.Message) bool {
 Cross-cutting concerns that wrap any `MessageHandler`:
 
 | Middleware | Description |
-|------------|-------------|
+| ------------ | ------------- |
 | `RetryHandler` | Automatic retry with configurable backoff |
 | `DeadLetterProducer` | Opt-in DLQ routing with canonical `original_topic`, `error`, `retry_count`, `timestamp`, `headers`, and `payload` fields plus redaction |
 | `TracingHandler` | OpenTelemetry trace context propagation |

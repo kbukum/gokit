@@ -40,7 +40,7 @@ func main() {
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `NewRegistry()` | Create a handler registry |
 | `Registry.On(type, handler)` | Register a handler; returns an unsubscribe func |
 | `Registry.Emit(ctx, event)` | Dispatch an event to registered handlers |

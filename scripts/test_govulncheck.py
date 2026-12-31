@@ -436,7 +436,9 @@ def test_main_rejects_multiple_scanner_configurations(fake_repo, monkeypatch):
     assert gv.main(["--module", "workload"]) == 2
 
 
-CI_JOBS = ["gate", "check", "check-cross", "lint", "security", "fuzz", "licenses", "integration"]
+CI_JOBS = ["gate", "quality", "check", "check-cross", "lint", "security", "fuzz", "licenses", "integration"]
+# Jobs that run on every change; the gate never excuses skipping them.
+ALWAYS_JOBS = {"gate", "quality"}
 
 
 def _ci_status(results, code="true", groups='["1"]'):
@@ -464,7 +466,8 @@ def test_aggregate_passes_when_every_job_succeeds():
 
 
 def test_aggregate_allows_skips_only_where_the_gate_decided_them():
-    skipped = {job: "skipped" for job in CI_JOBS if job != "gate"}
+    skipped = {job: "skipped" for job in CI_JOBS if job not in ALWAYS_JOBS}
     assert _ci_status(skipped, code="false").returncode == 0
     assert _ci_status({"fuzz": "skipped"}, groups="[]").returncode == 0
-    assert _ci_status({"gate": "skipped"}, code="false").returncode == 1
+    for job in ALWAYS_JOBS:
+        assert _ci_status({job: "skipped"}, code="false").returncode == 1

@@ -15,6 +15,6 @@ Each ADR is a Markdown file named `NNNN-short-kebab-title.md` where NNNN is the 
 
 ## Index
 
-| #     | Title                                              | Status   |
-|-------|----------------------------------------------------|----------|
-| 0001  | [Three-tier package layering](0001-three-tier-layering.md) | Accepted |
+| # | Title | Status |
+| --- | --- | --- |
+| 0001 | [Three-tier package layering](0001-three-tier-layering.md) | Accepted |

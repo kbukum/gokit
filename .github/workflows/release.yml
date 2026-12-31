@@ -54,13 +54,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # Pin the release toolchain to the repo's declared Go (go.mod), matching
       # ci.yml, so the release never inherits the runner's incidental Go — a
       # mismatch against the `toolchain` directive can otherwise perturb the
       # module graph and leave the tree dirty before Toven's clean-tree guard.
       - name: Set up Go from go.mod
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
 
@@ -72,16 +73,32 @@ jobs:
         with:
           install-cosign: "true"
 
+      # make splices SET_VERSION into a recipe, so accept only a version or <module>=<version>.
+      - name: Validate set_version
+        shell: bash
+        env:
+          SET_VERSION: ${{ inputs.set_version }}
+        run: |
+          set -euo pipefail
+          pattern='^(go:[a-z0-9-]+=)?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+          if [ -n "$SET_VERSION" ] && [[ ! "$SET_VERSION" =~ $pattern ]]; then
+            echo "::error::set_version must be X.Y.Z[-pre] or go:<module>=X.Y.Z[-pre]"
+            exit 1
+          fi
+
       - name: Discover modules and dependency graph
-        run: make TOVEN="${{ steps.toven.outputs.toven }}" toven-canary
+        env:
+          TOVEN: ${{ steps.toven.outputs.toven }}
+        run: make toven-canary
 
       - name: Rehearse the publish (mutation-free)
         shell: bash
+        env:
+          TOVEN: ${{ steps.toven.outputs.toven }}
+          SET_VERSION: ${{ inputs.set_version }}
         run: |
           set -euo pipefail
-          make TOVEN="${{ steps.toven.outputs.toven }}" \
-            SET_VERSION="${{ inputs.set_version }}" \
-            release-publish-dry-run | tee "$RUNNER_TEMP/release-preview.txt"
+          make release-publish-dry-run | tee "$RUNNER_TEMP/release-preview.txt"
 
       - name: Upload preview evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -109,20 +126,21 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # Pin the release toolchain to the repo's declared Go (go.mod), matching
       # ci.yml and the preview job, so publish never inherits the runner's
       # incidental Go — a mismatch against the `toolchain` directive can perturb
       # the module graph and dirty the tree before Toven's clean-tree guard.
       - name: Set up Go from go.mod
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v6.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
 
       # Toven cuts annotated tags through the embedded git backend, which builds
-      # the tagger/committer signature from git config. actions/checkout sets the
-      # auth token but no identity, so without this the tag creation aborts. Use
-      # the GitHub Actions bot identity, mirroring Toven's own release pipeline.
+      # the tagger/committer signature from git config, so set the GitHub Actions
+      # bot identity or tag creation aborts. The push authenticates with the
+      # token in the publish step's environment; checkout persists none.
       - name: Configure git identity for the release tags
         run: |
           git config user.name "github-actions[bot]"
@@ -155,11 +173,11 @@ jobs:
           # authenticate the tag push and to create the hosted Release.
           GITHUB_TOKEN: ${{ github.token }}
           GH_TOKEN: ${{ github.token }}
+          TOVEN: ${{ steps.toven.outputs.toven }}
+          SET_VERSION: ${{ inputs.set_version }}
         run: |
           set -euo pipefail
-          make TOVEN="${{ steps.toven.outputs.toven }}" \
-            SET_VERSION="${{ inputs.set_version }}" \
-            release-publish | tee "$RUNNER_TEMP/release-publish.txt"
+          make release-publish | tee "$RUNNER_TEMP/release-publish.txt"
 
       - name: Upload publish record
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

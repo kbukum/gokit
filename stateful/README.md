@@ -143,12 +143,14 @@ cfg := stateful.Config[Event]{
 ## When to Use
 
 **Use stateful when:**
+
 - Producer controls rate (push-based)
 - Need persistence (Redis, DB)
 - Real-time event streams
 - Bounded accumulation with triggers
 
 **Use pipeline when:**
+
 - Consumer controls rate (pull-based)
 - Batch processing (files, DB records)
 - ETL pipelines

@@ -42,14 +42,14 @@ func main() {
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `Service` | AES-256-GCM encryption/decryption service |
 | `ChaCha20Service` | ChaCha20-Poly1305 encryption/decryption service |
 | `NewService(key string)` | Create AES-GCM service using PBKDF2-SHA256 with a random salt per encryption |
 | `NewChaCha20(key string)` | Create ChaCha20-Poly1305 service using PBKDF2-SHA256 with a random salt per encryption |
 | `New(key, opts...)` | Create either algorithm; `WithAlgorithm`, `WithAssociatedData` and `WithKeyMaterial` configure it |
 | `WithKeyMaterial()` | Treat the key as random key material of at least 32 bytes and derive message keys with HKDF-SHA256 (envelope version 2) |
-| `Encrypt(plaintext string)` | Encrypt to a versioned envelope `base64(version || algorithm || salt || nonce || ciphertext)` with the header bound as AEAD associated data |
+| `Encrypt(plaintext string)` | Encrypt to a versioned envelope `base64(version \|\| algorithm \|\| salt \|\| nonce \|\| ciphertext)` with the header bound as AEAD associated data |
 | `Decrypt(ciphertext string)` | Decrypt from base64-encoded ciphertext |
 
 ## Passphrases and key material

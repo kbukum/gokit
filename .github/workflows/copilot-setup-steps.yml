@@ -1,0 +1,45 @@
+name: Copilot setup steps
+
+# Prepares the Copilot cloud agent's environment. The job name is required.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/copilot-setup-steps.yml']
+  pull_request:
+    paths: ['.github/workflows/copilot-setup-steps.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+
+      - name: Install the pinned Toven release
+        id: toven
+        uses: kbukum/toven/.github/actions/toven@4af3e339b1bade7811c705c886ec07cac94d3362 # v0.1.0-alpha.17
+
+      - name: Install pinned tools and download modules
+        env:
+          TOVEN: ${{ steps.toven.outputs.toven }}
+        run: |
+          set -euo pipefail
+          make tools
+          go mod download # every module in go.work
+          { echo "$PWD/.tools/bin"; dirname "$TOVEN"; } >> "$GITHUB_PATH"

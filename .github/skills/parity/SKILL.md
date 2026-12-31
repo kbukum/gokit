@@ -11,7 +11,7 @@ Compare gokit with [rskit](https://github.com/kbukum/rskit) by behavior and cont
 ## Choose the scope
 
 | Level | Use when |
-|---|---|
+| --- | --- |
 | Full | The infrastructure capability is equally suitable in both languages |
 | Light | Go covers common use; heavy work belongs elsewhere, such as media transcoding in Rust |
 | Kit-only | The capability is language- or framework-specific, such as ConnectRPC or Axum |

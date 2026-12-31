@@ -37,7 +37,7 @@ if err != nil {
 ## How it maps to DMR
 
 | `ModelRuntime` method | DMR REST call | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `Start(ctx, spec)` | `POST /models/create` `{"from": ref}` (+ `POST /engines/_configure` when `ContextSize` is set) | Pulls the model; DMR loads it lazily. A non-zero `ContextSize` is applied via `_configure`; `Resources` are rejected (no per-model compute control). |
 | `Endpoint(ctx, model)` | — | Returns the OpenAI-compatible base URL (`…/engines/v1`); no network call. |
 | `Health(ctx)` | `GET /models` | Optional `ModelHealthChecker`. Management-API reachability probe; it does not guarantee a model is loaded or the engine is ready to serve. |
@@ -49,7 +49,7 @@ if err != nil {
 ## Configuration
 
 | Field | Default | Description |
-|---|---|---|
+| --- | --- | --- |
 | `BaseURL` | `http://localhost:12434` | DMR API root. From inside a container use `http://model-runner.docker.internal`. |
 | `Timeout` | `30s` | Bounds each non-streaming request so a deadline-less context cannot hang. Model pulls stream progress and are governed separately (see `PullTimeout`). |
 | `PullTimeout` | `30m` | Bounds a model pull when the caller's context has no deadline, so a stalled create stream cannot hang forever; a byte cap alone cannot bound an idle stream. An earlier caller deadline takes precedence. Raise it for large multi-gigabyte downloads. |

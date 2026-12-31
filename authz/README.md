@@ -70,7 +70,7 @@ allowed := checker.HasPermission("admin", "article:delete")
 ## Key Types
 
 | Symbol | Description |
-|---|---|
+| --- | --- |
 | `Engine` | RBAC + ABAC authorization engine |
 | `Role` | Hierarchical RBAC role with wildcard permissions |
 | `Policy` | ABAC rule with allow/deny effect |

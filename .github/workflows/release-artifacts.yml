@@ -18,32 +18,35 @@ on:
     - "v*"
 
 permissions:
-  contents: write   # publish release assets
-  id-token: write   # cosign keyless signing via OIDC
-  attestations: write   # SLSA build provenance attestation
+  contents: read
 
 jobs:
   goreleaser:
     name: GoReleaser
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write   # publish release assets
+      id-token: write   # cosign keyless signing via OIDC
+      attestations: write   # SLSA build provenance attestation
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
 
       - name: Install cyclonedx-gomod (SBOM generator)
         run: go install github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.7.0
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@d7d6e057b6926d9aa9e7a5a76a40450a05beb073 # v3.7.0
+        uses: sigstore/cosign-installer@dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da # v3.7.0
         with:
           cosign-release: "v2.4.1"
 

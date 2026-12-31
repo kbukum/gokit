@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/kbukum/gokit/git/internal/gitenv"
 	giterr "github.com/kbukum/gokit/git/internal/giterr"
 	"github.com/kbukum/gokit/git/internal/redact"
 	"github.com/kbukum/gokit/process"
@@ -28,9 +29,10 @@ func (b *Backend) run(ctx context.Context, args ...string) ([]byte, error) {
 
 func (b *Backend) runResult(ctx context.Context, args ...string) (*process.Result, error) {
 	result, err := process.Run(ctx, process.Command{
-		Binary: b.executable,
-		Args:   append(append([]string(nil), b.extraArgs...), args...),
-		Dir:    b.root,
+		Binary:   b.executable,
+		Args:     append(append([]string(nil), b.extraArgs...), args...),
+		Dir:      b.root,
+		UnsetEnv: gitenv.RedirectVars(),
 	})
 	if err != nil && result.ExitCodeOr(-1) < 0 {
 		return nil, giterr.Internal(err)

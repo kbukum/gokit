@@ -25,7 +25,7 @@ make test-affected                                # same, via make (BASE=main by
 ## Tasks
 
 | Intent | Command |
-|---|---|
+| --- | --- |
 | Build | `toven build` |
 | Vet | `toven check` |
 | Test | `toven test -- -race -count=1 -shuffle=on` |

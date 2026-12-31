@@ -7,7 +7,7 @@ Every Go module has its own path-scoped tag. Toven discovers the module set and 
 Tags follow `vMAJOR.MINOR.PATCH[-PRERELEASE]`:
 
 | Module | Example tag |
-|---|---|
+| --- | --- |
 | Root | `v0.3.0-alpha.1` |
 | Auth | `auth/v0.3.0-alpha.1` |
 | SQLite adapter | `database/sqlite/v0.3.0-alpha.1` |

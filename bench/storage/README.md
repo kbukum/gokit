@@ -1,6 +1,6 @@
 # bench/storage
 
-**Cloud storage adapter for bench results — wraps gokit/storage**
+Cloud storage adapter for bench results, wrapping gokit/storage.
 
 `bench/storage` implements the `bench.RunStorage` interface on top of any `gokit/storage.Storage` provider (S3, GCS, Azure Blob, local filesystem, etc.), so benchmark results can be persisted and queried without changing a line of benchmarking code.
 
@@ -66,7 +66,7 @@ func main() {
 ## Key Types & Functions
 
 | Symbol | Kind | Description |
-|--------|------|-------------|
+| -------- | ------ | ------------- |
 | `ProviderStorage` | struct | Implements `bench.RunStorage` using a `gokit/storage.Storage` backend |
 | `NewProviderStorage(store, ...Option)` | func | Creates a `ProviderStorage` from any `storage.Storage` |
 | `Option` | func | Functional option for `NewProviderStorage` |
@@ -75,7 +75,7 @@ func main() {
 ### ProviderStorage Methods
 
 | Method | Description |
-|--------|-------------|
+| -------- | ------------- |
 | `Save(ctx, *RunResult) (string, error)` | Serialise and store a run result; returns the run ID |
 | `Load(ctx, runID) (*RunResult, error)` | Retrieve a previously stored run by ID |
 | `Latest(ctx) (*RunResult, error)` | Load the most recent run |
@@ -84,7 +84,7 @@ func main() {
 ### List Filtering
 
 | Option | Description |
-|--------|-------------|
+| -------- | ------------- |
 | `bench.WithLimit(n)` | Maximum number of results to return |
 | `bench.WithTagFilter(tag)` | Filter runs by tag |
 | `bench.WithDatasetFilter(name)` | Filter runs by dataset name |

@@ -61,7 +61,7 @@ Metrics expose `Identity() bench.MetricIdentity{Name, Version, Config}`. Names r
 `metric.Result` aliases `bench.MetricResult`. Judge provenance, confusion matrices, ROC, calibration, threshold sweeps, and weighted components are typed fields. No untyped detail payload is used for measurement or identity.
 
 | Metric | Meaning |
-|---|---|
+| --- | --- |
 | `latency_ms` | P50 headline; P50/P95/P99/mean values, lower is better |
 | `ttft_ms` | Same exact summaries for observed content-only TTFT; omitted if unavailable |
 | `throughput_output_tps` | Successful known-usage output tokens divided by their summed latency seconds |
@@ -94,7 +94,7 @@ Records live at `records/<id>/<branchIdx>/<segment>.jsonl`. The summary at `runs
 `ResultStore.Records` returns a non-generic iterator of `Record` with `json.RawMessage` labels and display helpers. `Observations[L]` decodes typed labels lazily. Labels must round-trip through JSON to an equal value.
 
 | Default limit | Value |
-|---|---|
+| --- | --- |
 | Samples / branches / repeats / warmup | 100,000 / 16 / 100 / 100 |
 | Maximum concurrency / reorder window | 64 / twice configured concurrency |
 | Sample timeout / run budget / cleanup timeout | 5 minutes / 2 hours / 30 seconds |

@@ -45,6 +45,7 @@ jobs:
           # Full history feeds the release-preview change detection and semver
           # cascade; a shallow clone would hide the reachable tags they walk.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install the pinned Toven release
         id: toven
@@ -56,8 +57,11 @@ jobs:
         uses: kbukum/toven/.github/actions/toven@4af3e339b1bade7811c705c886ec07cac94d3362 # v0.1.0-alpha.17
 
       - name: Show the installed Toven version
-        run: |
-          "${{ steps.toven.outputs.toven }}" --version
+        env:
+          TOVEN: ${{ steps.toven.outputs.toven }}
+        run: '"$TOVEN" --version'
 
       - name: Toven canary (discovery + release previews)
-        run: make TOVEN="${{ steps.toven.outputs.toven }}" toven-canary
+        env:
+          TOVEN: ${{ steps.toven.outputs.toven }}
+        run: make toven-canary

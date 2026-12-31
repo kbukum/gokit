@@ -48,7 +48,7 @@ fmt.Printf("Running %s on %s:%d in %s mode\n",
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `ServiceConfig` | Common fields: Name, Environment, Version, Address, Port, Debug, Logging |
 | `LoadConfig()` | Load config from YAML + env with auto-resolution |
 | `Resolver` | Resolves config and .env file paths |
@@ -77,7 +77,7 @@ fmt.Printf("Running %s on %s:%d in %s mode\n",
 ### ServiceConfig Fields
 
 | Field | Type | Default | Description |
-|-------|------|---------|-------------|
+| ------- | ------ | --------- | ------------- |
 | `Name` | `string` | `""` | Service name |
 | `Environment` | `string` | `"development"` | Deployment environment |
 | `Version` | `string` | `""` | Service version |

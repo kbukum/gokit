@@ -121,7 +121,7 @@ nodes:
 ```
 
 | `on_error` | Behavior |
-|------------|----------|
+| ------------ | ---------- |
 | `skip` (default) | Dependents are skipped this cycle |
 | `continue` | Dependents run regardless |
 | `fail` | Halt the entire pipeline |
@@ -133,7 +133,7 @@ nodes:
 `EngineConfig.FailurePolicy` controls how batch and streaming execution react to node failures. Node-level `on_error` values from YAML map onto the same behavior and override the engine default for that node.
 
 | Mode | Behavior |
-|---|---|
+| --- | --- |
 | `FailFast` | Stops scheduling new dependency levels after the current level completes with any failed node. Already-running siblings finish. |
 | `Continue` | Records the failure and continues scheduling dependents even when an upstream failed. Use only when downstream nodes can tolerate partial state. |
 | `SkipDependents` | Default. Records the failure and skips nodes that depend on failed or unavailable upstreams. |
@@ -255,7 +255,7 @@ OrderNodesBy(cascade.WeightedScore(map[string]float64{
 ## Key Types & Functions
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `State` | Thread-safe key-value store for passing data between nodes |
 | `Port[T]` | Compile-time typed accessor for State |
 | `Read` / `TryRead` / `Write` | Typed state access via ports |

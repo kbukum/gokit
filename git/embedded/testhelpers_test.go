@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kbukum/gokit/git/internal/gitenv"
 	"github.com/kbukum/gokit/util"
 )
 
@@ -125,6 +126,7 @@ func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
+	cmd.Env = gitenv.Isolated()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v failed: %s\n%s", args, err, out)
@@ -136,7 +138,7 @@ func runGitEnv(t *testing.T, dir string, env map[string]string, args ...string) 
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
-	cmd.Env = os.Environ()
+	cmd.Env = gitenv.Isolated()
 	for key, value := range env {
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}

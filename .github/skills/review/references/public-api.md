@@ -7,7 +7,7 @@ Rules: [Public API and stability](../../../engineering.md#public-api-and-stabili
 ## Look for
 
 | Check | Severity |
-|---|---|
+| --- | --- |
 | Breaking change (removed or changed exported identifier, changed behavior contract) without a CHANGELOG entry | blocker |
 | Breaking change in a patch release | blocker |
 | `any`/`interface{}` in a public signature without a documented opaque reason | should-fix |

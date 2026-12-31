@@ -33,11 +33,11 @@ func TestMyFeature(t *testing.T) {
     // Create and start test database
     db := dbtestutil.NewComponent()
     testutil.T(t).Setup(db)
-    
+
     // Use the database
     db.DB().Exec("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
     db.DB().Exec("INSERT INTO users (name) VALUES (?)", "Alice")
-    
+
     // Your test code here...
 }
 ```
@@ -50,11 +50,11 @@ func TestWithModels(t *testing.T) {
         ID   uint   `gorm:"primarykey"`
         Name string
     }
-    
+
     // Component will auto-migrate the User model on Start()
     db := dbtestutil.NewComponent().WithModels(&User{})
     testutil.T(t).Setup(db)
-    
+
     // Table is ready to use
     db.DB().Create(&User{Name: "Alice"})
 }
@@ -74,19 +74,19 @@ The database `Component` implements `testutil.TestComponent`:
 func TestWithStateManagement(t *testing.T) {
     db := dbtestutil.NewComponent()
     testutil.T(t).Setup(db)
-    
+
     db.DB().Exec("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
     db.DB().Exec("INSERT INTO users (name) VALUES (?)", "Alice")
-    
+
     // Capture state
     snapshot := testutil.T(t).Snapshot(db)
-    
+
     // Modify data
     db.DB().Exec("INSERT INTO users (name) VALUES (?)", "Bob")
-    
+
     // Restore to snapshot - Bob is gone, only Alice remains
     testutil.T(t).Restore(db, snapshot)
-    
+
     // Reset completely - all data cleared
     testutil.T(t).Reset(db)
 }
@@ -102,15 +102,15 @@ Convenient functions for managing test data:
 func TestWithFixtures(t *testing.T) {
     db := dbtestutil.NewComponent()
     testutil.T(t).Setup(db)
-    
+
     db.DB().Exec("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT)")
-    
+
     // Load fixture data
     dbtestutil.LoadFixture(t.Context(), db.DB(), "users", []map[string]any{
         {"name": "Alice", "email": "alice@example.com"},
         {"name": "Bob", "email": "bob@example.com"},
     })
-    
+
     // Or use MustLoadFixture to fail test on error
     dbtestutil.MustLoadFixture(t, db.DB(), "users", []map[string]any{
         {"name": "Charlie", "email": "charlie@example.com"},
@@ -145,15 +145,15 @@ dbtestutil.TruncateAllTables(ctx, db.DB())
 func TestAssertions(t *testing.T) {
     db := dbtestutil.NewComponent()
     testutil.T(t).Setup(db)
-    
+
     db.DB().Exec("CREATE TABLE users (id INTEGER PRIMARY KEY)")
-    
+
     // Assert table is empty
     dbtestutil.AssertTableEmpty(t, db.DB(), "users")
-    
+
     db.DB().Exec("INSERT INTO users (id) VALUES (1)")
     db.DB().Exec("INSERT INTO users (id) VALUES (2)")
-    
+
     // Assert specific row count
     dbtestutil.AssertRowCount(t, db.DB(), "users", 2)
 }
@@ -167,7 +167,7 @@ Use `Reset()` to ensure test isolation in table-driven tests:
 func TestUserCRUD(t *testing.T) {
     db := dbtestutil.NewComponent().WithModels(&User{})
     testutil.T(t).Setup(db)
-    
+
     tests := []struct {
         name string
         fn   func(t *testing.T)
@@ -177,7 +177,7 @@ func TestUserCRUD(t *testing.T) {
         {"Update", testUpdateUser},
         {"Delete", testDeleteUser},
     }
-    
+
     for _, tt := range tests {
         t.Run(tt.name, func(t *testing.T) {
             // Reset to clean state before each test case
@@ -196,20 +196,20 @@ You can take multiple snapshots and restore to any of them:
 func TestMultipleStates(t *testing.T) {
     db := dbtestutil.NewComponent()
     testutil.T(t).Setup(db)
-    
+
     db.DB().Exec("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
-    
+
     // State 1: Empty
     snap1 := testutil.T(t).Snapshot(db)
-    
+
     // State 2: One user
     db.DB().Exec("INSERT INTO users (name) VALUES (?)", "Alice")
     snap2 := testutil.T(t).Snapshot(db)
-    
+
     // State 3: Two users
     db.DB().Exec("INSERT INTO users (name) VALUES (?)", "Bob")
     snap3 := testutil.T(t).Snapshot(db)
-    
+
     // Jump back to any state
     testutil.T(t).Restore(db, snap2)  // Back to one user
     testutil.T(t).Restore(db, snap1)  // Back to empty
@@ -225,18 +225,18 @@ Combine with other test components for integration testing:
 func TestIntegration(t *testing.T) {
     ctx := context.Background()
     manager := testutil.NewManager(ctx)
-    
+
     // Add components
     db := dbtestutil.NewComponent().WithModels(&User{})
-    
+
     manager.Add(db)
-    
+
     // Start all components
     if err := manager.StartAll(); err != nil {
         t.Fatal(err)
     }
     defer manager.Cleanup()
-    
+
     // Run integration tests...
 }
 ```
@@ -440,5 +440,6 @@ func AssertRowCount(t *testing.T, db *gorm.DB, table string, expected int64)
 ## Examples
 
 See the test files for comprehensive examples:
+
 - `component_test.go` - TestComponent lifecycle and state management
 - `fixtures_test.go` - Fixture helper usage patterns
