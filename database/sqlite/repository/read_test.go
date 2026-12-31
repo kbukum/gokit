@@ -2,11 +2,13 @@ package repository_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 
 	"github.com/kbukum/gokit/database/query"
 	repository "github.com/kbukum/gokit/database/repository"
+	apperrors "github.com/kbukum/gokit/errors"
 )
 
 func TestReadRepositoryConcurrentScopedLists(t *testing.T) {
@@ -70,7 +72,7 @@ func TestReadRepository_ListUsesQueryBuilder(t *testing.T) {
 
 	params := query.Params{Page: 1, PageSize: 10, SortBy: "age", SortOrder: "desc"}
 	params.AddCondition("age", query.OpGte, "25")
-	res, err := repo.List(context.Background(), params, query.Config{AllowedSortFields: []string{"age"}})
+	res, err := repo.List(context.Background(), params, query.Config{AllowedFilters: []string{"age"}, AllowedSortFields: []string{"age"}})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -124,6 +126,14 @@ func TestReadRepository_FindOneBy(t *testing.T) {
 		}
 	})
 
+	t.Run("unsafe column is rejected", func(t *testing.T) {
+		got, err := repo.FindOneBy(ctx, "1=1 OR name", "Nobody")
+		var appErr *apperrors.AppError
+		if !errors.As(err, &appErr) || appErr.Code != apperrors.ErrCodeInvalidInput || got != nil {
+			t.Fatalf("FindOneBy() = %v, %v; want invalid input", got, err)
+		}
+	})
+
 	t.Run("not found returns nil", func(t *testing.T) {
 		got, err := repo.FindOneBy(ctx, "name", "Nobody")
 		if err != nil {
@@ -146,7 +156,7 @@ func TestReadRepository_ListFiltered(t *testing.T) {
 
 	params := query.Params{}
 	params.AddCondition("age", query.OpEq, "30")
-	got, err := repo.List(ctx, params, query.Config{})
+	got, err := repo.List(ctx, params, query.Config{AllowedFilters: []string{"age"}})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

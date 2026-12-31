@@ -8,6 +8,7 @@ import (
 
 	dberrors "github.com/kbukum/gokit/database/errors"
 	"github.com/kbukum/gokit/database/query"
+	apperrors "github.com/kbukum/gokit/errors"
 )
 
 // ReadRepository provides read-only database operations for any GORM model.
@@ -97,11 +98,14 @@ func (r *ReadRepository[T, ID]) Count(ctx context.Context) (int64, error) {
 	return count, nil
 }
 
-// FindOneBy retrieves a single entity matching field == value.
+// FindOneBy retrieves a single entity matching field == value. field must be a safe column identifier.
 // Returns (nil, nil) if no matching entity is found.
 //
 //nolint:nilnil // mirrors GetByID's "not found" sentinel; see method docs.
 func (r *ReadRepository[T, ID]) FindOneBy(ctx context.Context, field string, value any) (*T, error) {
+	if !query.IsSafeIdentifier(field) {
+		return nil, apperrors.InvalidInput("field", "A column identifier is required")
+	}
 	var entity T
 	if err := r.db.WithContext(ctx).Where(fmt.Sprintf("%s = ?", field), value).First(&entity).Error; err != nil {
 		if dberrors.IsNotFoundError(err) {

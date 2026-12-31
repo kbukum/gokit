@@ -90,14 +90,15 @@ type Result[T any] struct {
 type Config struct {
 	SearchFields      []string
 	AllowedSortFields []string
-	AllowedFilters    []string
-	FieldAliases      map[string]string
-	DefaultSort       string
-	DefaultPageSize   int
-	MaxPageSize       int
-	FacetFields       []string
-	FacetLabels       map[string]string
-	IncludeConfig     IncludeConfig
+	// AllowedFilters lists the request fields that may filter. Empty allows none.
+	AllowedFilters  []string
+	FieldAliases    map[string]string
+	DefaultSort     string
+	DefaultPageSize int
+	MaxPageSize     int
+	FacetFields     []string
+	FacetLabels     map[string]string
+	IncludeConfig   IncludeConfig
 	// MaxFacetValues bounds distinct values returned per facet. Zero uses MaxPageSize.
 	MaxFacetValues int
 }

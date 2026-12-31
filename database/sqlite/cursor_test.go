@@ -66,7 +66,7 @@ func TestCursorEmptyDescendingAndCancellation(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	db := newQueryTestDB(t)
-	cfg := query.CursorConfig{Scope: "widgets", OrderBy: "price", UniqueBy: "id", Descending: true}
+	cfg := query.CursorConfig{Config: query.Config{AllowedFilters: []string{"name"}}, Scope: "widgets", OrderBy: "price", UniqueBy: "id", Descending: true}
 	params := query.CursorParams{PageSize: 2}
 	var ids []uint
 	for {

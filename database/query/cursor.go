@@ -166,7 +166,7 @@ func decodeCursor(text, binding string) (cursorToken, error) {
 }
 
 func cursorField(field *schema.Field) bool {
-	if field == nil || !isSafeIdentifier(field.DBName) || field.FieldType.Kind() == reflect.Pointer || field.Serializer != nil {
+	if field == nil || !IsSafeIdentifier(field.DBName) || field.FieldType.Kind() == reflect.Pointer || field.Serializer != nil {
 		return false
 	}
 	if field.FieldType == reflect.TypeFor[uuid.UUID]() {

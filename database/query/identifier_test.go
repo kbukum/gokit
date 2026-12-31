@@ -16,7 +16,7 @@ func TestIsSafeIdentifier_Valid(t *testing.T) {
 		"A",
 	}
 	for _, id := range valid {
-		if !isSafeIdentifier(id) {
+		if !IsSafeIdentifier(id) {
 			t.Errorf("isSafeIdentifier(%q) = false, want true", id)
 		}
 	}
@@ -43,7 +43,7 @@ func TestIsSafeIdentifier_Invalid(t *testing.T) {
 		"a=b",
 	}
 	for _, id := range invalid {
-		if isSafeIdentifier(id) {
+		if IsSafeIdentifier(id) {
 			t.Errorf("isSafeIdentifier(%q) = true, want false", id)
 		}
 	}
@@ -58,7 +58,7 @@ func FuzzIsSafeIdentifier(f *testing.F) {
 	}
 	const metacharacters = " '\"`;()[]{}*/\\+-=<>,%!&|#\t\n\r"
 	f.Fuzz(func(t *testing.T, s string) {
-		if isSafeIdentifier(s) && strings.ContainsAny(s, metacharacters) {
+		if IsSafeIdentifier(s) && strings.ContainsAny(s, metacharacters) {
 			t.Fatalf("accepted identifier with metacharacters: %q", s)
 		}
 	})

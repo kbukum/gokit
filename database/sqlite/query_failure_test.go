@@ -14,7 +14,7 @@ func TestListSurfacesInvalidFiltersAndFacetOverflow(t *testing.T) {
 		{Field: "name; --", Operator: query.OpEq, Value: "none"},
 		{Field: "name", Operator: "unsupported", Value: "none"},
 	} {
-		if _, err := query.ApplyToGorm[widget](context.Background(), db.Model(&widget{}), query.Params{Query: query.FilterQuery{Conditions: []query.Condition{cond}}}, query.Config{}); err == nil {
+		if _, err := query.ApplyToGorm[widget](context.Background(), db.Model(&widget{}), query.Params{Query: query.FilterQuery{Conditions: []query.Condition{cond}}}, query.Config{AllowedFilters: []string{cond.Field}}); err == nil {
 			t.Fatal("invalid filter silently broadened the query")
 		}
 	}
