@@ -1,6 +1,6 @@
-go 1.27.4
+go 1.27.5
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 use (
 	.
@@ -26,9 +26,9 @@ use (
 	./inference
 	./llm
 	./mcp
-	./modelhub
 	./media
 	./messaging
+	./modelhub
 	./schema
 	./server
 	./server/testutil
