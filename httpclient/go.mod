@@ -3,7 +3,7 @@ module github.com/kbukum/gokit/httpclient
 go 1.27.5
 
 require (
-	github.com/go-viper/mapstructure/v2 v2.5.0
+	github.com/go-viper/mapstructure/v2 v2.6.0
 	github.com/kbukum/gokit v0.3.0-alpha.1
 	github.com/kbukum/gokit/testutil v0.3.0-alpha.1
 	go.opentelemetry.io/otel v1.48.0
