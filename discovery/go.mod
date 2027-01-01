@@ -3,7 +3,7 @@ module github.com/kbukum/gokit/discovery
 go 1.27.5
 
 require (
-	github.com/go-viper/mapstructure/v2 v2.5.0
+	github.com/go-viper/mapstructure/v2 v2.6.0
 	github.com/hashicorp/consul/api v1.35.1
 	github.com/kbukum/gokit v0.3.0-alpha.1
 )
